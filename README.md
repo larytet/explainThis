@@ -102,3 +102,11 @@ with expiry dates.
 ```
 /stale-check the plan in docs/roadmap.md
 ```
+
+## Artifacts
+
+`artifacts/` collects the single-file ExplainThis! pages, served by GitHub Pages at
+<https://larytet.github.io/explainThis/artifacts/>:
+
+- [LLM Visual Guide](https://larytet.github.io/explainThis/artifacts/llm-visual-guide.html): how an LLM works, as ten interactive toys, plus the agent frameworks.
+- [Maker Taker Lab](https://larytet.github.io/explainThis/artifacts/maker-taker-lab.html): a market-making game about maker-taker fees. Scores are kept in the browser.

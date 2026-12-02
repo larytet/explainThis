@@ -1,0 +1,1200 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM Visual Guide</title>
+<style>
+:root{--bg:#f7f7f4;--panel:#fff;--ink:#1d2127;--mut:#656d78;--line:#dcdfe3;--acc:#3b5bdb;--acc2:#e8590c;--ok:#2f9e44;--warn:#c92a2a;--chip:#eef1ff;--heat:59,91,219}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14171b;--panel:#1d2127;--ink:#e6e8eb;--mut:#9aa3ad;--line:#2f353d;--acc:#7c9cff;--acc2:#ff922b;--ok:#69db7c;--warn:#ff8787;--chip:#252b3a;--heat:124,156,255}}
+:root[data-theme=dark]{--bg:#14171b;--panel:#1d2127;--ink:#e6e8eb;--mut:#9aa3ad;--line:#2f353d;--acc:#7c9cff;--acc2:#ff922b;--ok:#69db7c;--warn:#ff8787;--chip:#252b3a;--heat:124,156,255}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;padding:8px 16px;flex-wrap:wrap}
+header b{font-size:16px}
+nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+nav a{color:var(--mut);text-decoration:none;padding:3px 9px;border-radius:99px;font-size:13px;border:1px solid transparent}
+nav a:hover,nav a.on{color:var(--acc);border-color:var(--line);background:var(--panel)}
+button,select,input{font:inherit;color:inherit}
+select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 4px}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{max-width:980px;margin:0 auto;padding:16px 16px 96px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:18px 0;display:none}
+section.cur{display:block;animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#jump{max-width:min(340px,60vw);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.keys{color:var(--mut);font-size:12.5px;flex:1}
+#deck{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;justify-content:center;padding:9px 16px}
+#deck button{padding:6px 14px}
+#deck button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+#prog{flex:1;max-width:420px;height:6px;background:var(--line);border-radius:99px;overflow:hidden}
+#prog i{display:block;height:100%;background:var(--acc);transition:width .2s}
+#count{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;min-width:64px;text-align:center}
+#tip{position:fixed;z-index:30;max-width:380px;background:var(--ink);color:var(--bg);font-size:12.5px;line-height:1.45;padding:7px 10px;border-radius:7px;pointer-events:none;opacity:0;transition:opacity .12s;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#tip.on{opacity:1}
+.term{border-bottom:1px dotted var(--mut);cursor:help}
+.term:hover{border-bottom-color:var(--acc);color:var(--acc)}
+label[data-tip],.concept,[data-tip].hm-wrap{cursor:help}
+pre.code{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,monospace;margin:0;white-space:pre}
+.codehead{display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px;font-size:13px;color:var(--mut)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0}
+.flow .st{border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:13px;background:var(--bg);transition:background .2s,color .2s,border-color .2s}
+.flow .st.hot{background:var(--acc);color:#fff;border-color:var(--acc)}
+.flow .ar{color:var(--mut)}
+.concepts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:8px 0}
+.concept{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:6px 9px;font-size:13px;background:var(--panel)}
+.concept small{display:block;color:var(--mut);line-height:1.35;margin-top:2px}
+.concept.hot{border-color:var(--acc2);border-left-color:var(--acc2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:720px){.two{grid-template-columns:1fr}.keys{display:none}}
+.meta{font-size:12.5px;color:var(--mut)}
+.meta a{color:var(--acc)}
+.pick{border-left:3px solid var(--ok);padding-left:9px;font-size:13.5px}
+.skip{border-left:3px solid var(--warn);padding-left:9px;font-size:13.5px}
+.fix{font-size:12.5px;background:var(--chip);border-radius:8px;padding:6px 10px;margin-top:10px}
+.rank{display:grid;grid-template-columns:28px 160px 1fr;gap:8px;align-items:start;font-size:13.5px;padding:6px 0;border-bottom:1px solid var(--line)}
+.rank b.n{color:var(--acc)}
+.srow{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px;align-items:baseline}
+.srow > span:last-child{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;overflow-wrap:anywhere}
+
+.srow button{font:13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+@media(max-width:600px){.srow{grid-template-columns:1fr;gap:2px}}
+h1{font-size:26px;margin:18px 0 4px}h2{font-size:20px;margin:0 0 2px}
+.sub{color:var(--mut);margin:0 0 12px}
+.src{font-size:12.5px;color:var(--mut);margin-bottom:10px}
+.src a{color:var(--acc)}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px;color:var(--mut);margin-left:6px;vertical-align:middle}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:8px 0}
+label{font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
+input[type=range]{accent-color:var(--acc)}
+.tok{display:inline-block;padding:2px 7px;margin:2px;border-radius:6px;background:var(--chip);border:1px solid var(--line);cursor:pointer;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.tok.sel{outline:2px solid var(--acc2)}
+.bars .b{display:grid;grid-template-columns:110px 1fr 56px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.bars .b i{display:block;height:14px;border-radius:3px;background:var(--acc);transition:width .25s}
+.bars .b span:last-child{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+canvas{border:1px solid var(--line);border-radius:8px;max-width:100%;background:var(--bg)}
+.note{font-size:13px;color:var(--mut);border-left:3px solid var(--line);padding-left:10px;margin:10px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card a{color:var(--acc);font-weight:600;text-decoration:none}
+.card p{margin:4px 0 0;font-size:13px;color:var(--mut)}
+table.hm{border-collapse:collapse;font-size:11px;font-family:ui-monospace,monospace}
+table.hm td{width:30px;height:26px;text-align:center;border:1px solid var(--bg)}
+table.hm th{font-weight:400;color:var(--mut);padding:0 4px;white-space:nowrap}
+.cells{display:flex;gap:3px;flex-wrap:wrap}
+.cell{width:22px;height:22px;border-radius:4px;border:1px solid var(--line);font-size:10px;display:grid;place-items:center}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--chip);font-size:12px;margin:2px}
+.warn{color:var(--warn)}.ok{color:var(--ok)}
+footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <b>LLM Visual Guide</b>
+  <select id="jump" aria-label="Jump to slide"></select>
+  <span class="keys">← → to move · hover anything for help</span>
+  <button id="theme" aria-label="Toggle theme">◐</button>
+</header>
+<main>
+<section id="intro" data-title="Start here" data-group="How an LLM works">
+  <h1 style="margin-top:0">How an LLM works — and the frameworks people build agents with</h1>
+  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then ten tiny, deterministic toys: next-token sampling, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training, features and embeddings. They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
+  <div class="two">
+    <div class="pick"><b>Move along</b><br>Use <b>Next →</b> / <b>← Previous</b> at the bottom, the arrow keys, or the slide menu at the top.</div>
+    <div class="pick"><b>Get help on anything</b><br>Hover (or tab to) any slider, button, list or diagram box to see what it does and how.</div>
+  </div>
+  <p class="meta" id="tipcov" style="margin-top:12px"></p>
+</section>
+
+<section id="stats" data-title="0 · The statistics you'll need" data-group="How an LLM works">
+  <h2>0 · The statistics you'll need</h2>
+  <p class="sub">The slides that follow lean on a handful of ideas from probability. Type a few numbers — think of them as a model's scores for a few possible next tokens — and every idea below is computed step by step on your numbers.</p>
+  <div class="row">
+    <label>Numbers <input id="sIn" value="2, 1, 0" style="width:200px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></label>
+    <button id="sEx1">Try: 5, 3.6, 3.4</button><button id="sEx2">Try: −1, 0, 4</button><button id="sEx3">Try: 1, 1, 1, 1</button>
+  </div>
+  <div id="sRows">
+    <div class="srow"><span>Mean</span><span id="sMean"></span></div>
+    <div class="srow"><span>Normalise (divide by the total)</span><span id="sNorm"></span></div>
+    <div class="srow"><span>Softmax → probability distribution</span><span id="sSoft"></span></div>
+    <div class="srow"><span>Argmax (what greedy picks)</span><span id="sArg"></span></div>
+    <div class="srow"><span>Odds: top vs runner-up</span><span id="sOdds"></span></div>
+    <div class="srow"><span>Log-probabilities</span><span id="sLog"></span></div>
+    <div class="srow"><span>Entropy (how uncertain)</span><span id="sEnt"></span></div>
+    <div class="srow"><span>Sampling (randomness)</span><span><span id="sSamp"></span><br><button id="sDraw" style="margin-top:6px">Draw 100 samples</button> <button id="sClear">Reset counts</button></span></div>
+  </div>
+  <div class="note">Try −1, 0, 4: plain normalising fails on the negative number, softmax still works. Try 1, 1, 1, 1: equal scores give equal probabilities (0.25 each), the most uncertain a choice can be, so entropy hits its <b>maximum</b> (2 bits) and argmax is a tie. Entropy is low when one score dominates, e.g. 10, 0, 0, 0 → H ≈ 0.</div>
+</section>
+
+<section id="tokens">
+  <h2>1 · Next-token prediction <span class="tag">Transformer Explainer · 3Blue1Brown</span></h2>
+  <p>A model turns the text so far into a score (logit) for every token in its vocabulary. Softmax makes probabilities; <b>temperature</b> and <b>top-k</b> shape how the next token is picked.</p>
+  <div>Prompt: <span class="tok">The</span><span class="tok">cat</span><span class="tok">sat</span><span class="tok">on</span><span class="tok">the</span><b id="gen"></b><span class="tok" style="opacity:.5">▁?</span></div>
+  <div class="row">
+    <label>Temperature <input id="temp" type="range" min="0.1" max="3" step="0.05" value="1"><b id="tempv">1.00</b></label>
+    <label>Top-k <input id="topk" type="range" min="1" max="10" step="1" value="10"><b id="topkv">10</b></label>
+    <button class="pri" id="sample">Sample next token</button>
+    <button id="reset1">Reset</button>
+  </div>
+  <div class="bars" id="tokbars"></div>
+  <div class="note">Low temperature → the top token dominates (near-greedy). High temperature → the distribution flattens. Top-k zeroes out everything below rank k, then renormalises.</div>
+</section>
+
+<section id="attn-goal">
+  <h2>2a · Self-attention: the goal <span class="tag">why Q, K and V exist</span></h2>
+  <p>A word's embedding means the same thing in every sentence, but meaning depends on context. <b>The goal of self-attention: let each token update its own vector with information pulled from the other tokens that matter to it.</b> Change the last word below and watch which noun gets pulled in.</p>
+  <div style="font-size:16px;margin:8px 0">The <b class="tok" id="gA">animal</b> didn't cross the <b class="tok" id="gS">street</b> because it was too <select id="gWord"><option value="0" selected>tired</option><option value="1">wide</option></select></div>
+  <div class="row">
+    <label>Query strength <input id="gStr" type="range" min="0" max="3" step="0.1" value="1"><b id="gStrv">1.0</b></label>
+  </div>
+  <div class="two">
+    <div class="pick"><b>Q · query</b> = the search: "what am I looking for?"<br><b>K · key</b> = the label: "what do I offer, how do I get found?"<br><b>V · value</b> = the content: "what I hand over if chosen".<br><span class="meta">Like a library: your search terms (Q) are matched against catalogue entries (K), and you take home the books' text (V).</span></div>
+    <div class="pick" id="gCalc" style="font-family:ui-monospace,monospace;font-size:12.5px;white-space:pre-line"></div>
+  </div>
+  <div class="bars" id="gBars"></div>
+  <div class="note">Why does the <i>last</i> word ask the question, not "it"? With the causal mask a token only sees the past, so "it" cannot see "tired" yet. The word that settles the meaning looks back and asks "what can be tired?" (or "what can be wide?"). Why are K and V separate? What makes a token <i>relevant</i> (it is something that can get tired) differs from what you want to <i>take</i> from it (what an animal is). Query strength 0 → every score is 0 → a plain average: no preference. Toy numbers with 2-dimensional vectors, and only the two nouns are scored to keep the arithmetic small. The next slide runs the same mechanism over the whole sentence, with several heads and the causal mask.</div>
+</section>
+
+<section id="attention">
+  <h2>2b · Self-attention: Q, K and V in action <span class="tag">Illustrated Transformer · LLM Visualization</span></h2>
+  <p>Each token computes three vectors from its own vector x, by multiplying it with three learned weight matrices shared by all tokens: a <b>query</b> q = x·W<sub>Q</sub> ("what am I looking for?"), a <b>key</b> k = x·W<sub>K</sub> ("what do I contain?") and a <b>value</b> v = x·W<sub>V</sub> ("what I hand over"). Weights = softmax(Q·K / √d), masked so a token only sees the past. Click a token to see where it looks. Three hand-made "heads" show that heads specialise.</p>
+  <div class="row">
+    <label>Head <select id="head"><option value="0">Head A — previous token</option><option value="1" selected>Head B — pronoun → referent</option><option value="2">Head C — local window</option></select></label>
+    <label><input type="checkbox" id="causal" checked> Causal mask</label>
+  </div>
+  <div id="atok"></div>
+  <div id="amat" style="overflow:auto;margin-top:8px"></div>
+  <div class="note" id="anote"></div>
+</section>
+
+<section id="langs">
+  <h2>2c · One model, many languages <span class="tag">tokenisation · data</span></h2>
+  <p>The same transformer, with the same next-token prediction and the same attention, serves every human language and code. Nothing in the architecture is English-specific. What differs is <b>how text is cut into tokens</b> and <b>how much training text exists</b>. Below, one sentence in eight languages runs through two toy tokenizers.</p>
+  <div class="row">
+    <label>Tokenizer <select id="lTok"><option value="0" selected>English-heavy (toy)</option><option value="1">Multilingual (toy)</option></select></label>
+    <label>Show tokens for <select id="lShow"></select></label>
+  </div>
+  <div id="lChips" style="min-height:40px"></div>
+  <div class="bars" id="lBars"></div>
+  <div class="two" style="margin-top:10px">
+    <div class="pick"><b>What stays the same</b><br>• One model, one shared vocabulary, one set of weights for all languages.<br>• Attention learns word order from data: verb-second (English), verb-last (Japanese) and free order (Latin) just give different attention patterns.<br>• Concepts are shared: "cat", "Katze" and "猫" land near each other in embedding space, so skills learned in one language often transfer.</div>
+    <div class="pick"><b>What differs</b><br>• <b>Tokenisation:</b> badly covered languages need more tokens for the same meaning → slower, costlier, less fits in the context.<br>• <b>Morphology:</b> Finnish "matolla" = "on the mat"; Russian nouns change form by case. More word forms to learn.<br>• <b>Data:</b> English has trillions of tokens of text, many languages a thousandth of that or less. The biggest real gap.<br>• <b>Code</b> is just another token sequence, with the bonus that output can be checked by running it.</div>
+  </div>
+  <div class="note" id="lNote"></div>
+</section>
+
+<section id="variants">
+  <h2>3 · Attention variants and the KV cache <span class="tag">Visual Guide to Attention Variants</span></h2>
+  <p>During generation every past token's keys and values are cached. Variants differ mainly in <b>how much they cache per token</b>. Set a model shape and compare (bytes = 2 for fp16/bf16).</p>
+  <div class="row">
+    <label>Layers <input id="vL" type="range" min="8" max="96" value="32"><b id="vLv"></b></label>
+    <label>Query heads <input id="vH" type="range" min="8" max="128" step="8" value="32"><b id="vHv"></b></label>
+    <label>Head dim <select id="vD"><option>64</option><option selected>128</option><option>256</option></select></label>
+  </div>
+  <div class="row">
+    <label>GQA groups <select id="vG"><option>1</option><option>2</option><option selected>8</option><option>16</option></select></label>
+    <label>MLA latent dim <input id="vC" type="range" min="64" max="1024" step="64" value="512"><b id="vCv"></b></label>
+    <label>Sliding window <input id="vW" type="range" min="512" max="16384" step="512" value="4096"><b id="vWv"></b></label>
+    <label>Context <select id="vT"><option value="8192">8K</option><option value="32768" selected>32K</option><option value="131072">128K</option><option value="1048576">1M</option></select></label>
+  </div>
+  <div class="bars" id="vbars"></div>
+  <div class="note">MHA: 2·L·H·d per token. MQA: one shared K/V head. GQA: G shared groups. MLA: caches one compressed latent (plus a small RoPE part, 64 here) per layer. Sliding window: full MHA cost but capped at the window. Simplified formulas — real models mix layer types (the "hybrid" part of the article).</div>
+</section>
+
+<section id="moe">
+  <h2>4 · Mixture of Experts routing <span class="tag">Visual Guide to MoE</span></h2>
+  <p>A router scores 8 experts for each token and sends it to the top-k. Left alone, a router tends to favour a few "popular" experts and the rest sit idle. A <b>load-balancing</b> term nudges it towards an even spread.</p>
+  <div class="row">
+    <label>Top-k experts <input id="mK" type="range" min="1" max="4" value="2"><b id="mKv"></b></label>
+    <label>Load-balancing <input id="mB" type="range" min="0" max="100" value="0"><b id="mBv"></b>%</label>
+    <button id="mNew">New batch of tokens</button>
+  </div>
+  <div class="bars" id="mbars"></div>
+  <div id="mstats" class="note"></div>
+</section>
+
+<section id="inference">
+  <h2>5 · Inference: prefill, decode and the KV cache <span class="tag">LLM Inference Handbook</span></h2>
+  <p>Inference = <b>prefill</b> (process the whole prompt in parallel) then a <b>decode loop</b> (one new token per step). Without a KV cache, every step re-processes everything so far.</p>
+  <div class="row">
+    <label>Prompt tokens <input id="iP" type="range" min="4" max="64" value="24"><b id="iPv"></b></label>
+    <label>Output tokens <input id="iO" type="range" min="4" max="64" value="16"><b id="iOv"></b></label>
+    <label><input type="checkbox" id="iC" checked> KV cache</label>
+    <button class="pri" id="iStep">Step ▶</button><button id="iRun">Run all</button><button id="iReset">Reset</button>
+  </div>
+  <div class="cells" id="icells"></div>
+  <div class="note" id="istat"></div>
+  <div class="note">Legend: blue = tokens computed this step, grey = tokens served from cache, orange outline = newest token. Prefill is compute-bound (big parallel matmul); decode is memory-bandwidth-bound (re-reads weights + cache each token). Cache saves compute but costs memory — see section 3.</div>
+</section>
+
+<section id="playground">
+  <h2>6 · Train a tiny neural network <span class="tag">TensorFlow Playground · 3Blue1Brown</span></h2>
+  <div class="row">
+    <label>Data <select id="pData"><option value="xor">XOR</option><option value="circle">Circle</option><option value="spiral">Spiral</option></select></label>
+    <label>Hidden layers <select id="pLay"><option>1</option><option selected>2</option><option>3</option></select></label>
+    <label>Neurons <select id="pNeu"><option>2</option><option>4</option><option selected>8</option></select></label>
+    <label>Learning rate <select id="pLr"><option>0.003</option><option>0.01</option><option selected>0.03</option><option>0.1</option><option>0.3</option></select></label>
+    <button class="pri" id="pPlay">▶ Train</button><button id="pReset">Reset</button>
+  </div>
+  <canvas id="pcv" width="360" height="360"></canvas>
+  <div class="note" id="pstat"></div>
+  <div class="note">Try: 1 layer × 2 neurons on Spiral (can't fit), then 3 × 8. Try learning rate 0.3 and watch it destabilise.</div>
+</section>
+
+<section id="features">
+  <h2>7 · What do features represent? <span class="tag">Neuronpedia</span></h2>
+  <p>Interpretability researchers find <b>features</b>: directions inside the model that light up for a concept. Type text; a toy keyword lexicon stands in for the real feature detectors.</p>
+  <input id="fIn" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)" value="The Golden Gate Bridge was shrouded in fog, so I wrote a Python function to debug it.">
+  <div id="fOut" style="margin-top:10px"></div>
+  <div class="row"><label>Steer: boost feature <select id="fSt"></select></label><label>strength <input id="fStr" type="range" min="0" max="10" value="0"><b id="fStrv"></b></label></div>
+  <div class="bars" id="fbars"></div>
+  <div class="note">Steering here nudges a made-up next-word distribution towards the chosen feature's words — the same idea as real feature steering, with none of the real model.</div>
+</section>
+
+<section id="atlas">
+  <h2>8 · Embedding map <span class="tag">Embedding Atlas</span></h2>
+  <p>Embeddings place similar things near each other. Below, 48 words with hand-placed 2D positions. Hover to see nearest neighbours (cosine on the 2D vectors); search to highlight; click a point to pin it.</p>
+  <div class="row"><input id="aQ" placeholder="search word…" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"><span id="aInfo" class="note" style="margin:0"></span></div>
+  <canvas id="acv" width="900" height="460" style="width:100%"></canvas>
+</section>
+
+</main>
+<footer>Single file, no dependencies. Part 1: toy models for intuition, not real LLM internals. Part 2: checked against official documentation on 2026-11-17.</footer>
+<div id="deck">
+  <button id="prev">← Previous</button>
+  <div id="prog"><i></i></div>
+  <span id="count"></span>
+  <button class="pri" id="next">Next →</button>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function rng(seed){let s=seed>>>0;return()=>((s=(s*1664525+1013904223)>>>0)/4294967296)}
+function bar(el,rows,fmt){el.innerHTML=rows.map(r=>`<div class="b"><span>${r.l}</span><span><i style="width:${Math.max(0,Math.min(100,r.v*100))}%;${r.c?'background:'+r.c:''}"></i></span><span>${fmt?fmt(r):(r.v*100).toFixed(1)+'%'}</span></div>`).join('')}
+
+/* theme */
+const SECS=[['tokens','1 · Next-token prediction'],['attn-goal','2a · Self-attention: the goal'],['attention','2b · Self-attention: Q, K, V in action'],['langs','2c · One model, many languages'],['variants','3 · Attention variants & KV cache'],['moe','4 · Mixture of Experts'],['inference','5 · Prefill, decode & KV cache'],['playground','6 · Train a tiny network'],['features','7 · Features & steering'],['atlas','8 · Embedding map']];
+SECS.forEach(([i,t])=>{const s=$('#'+i);s.dataset.title=t;s.dataset.group='How an LLM works'});
+$('#theme').onclick=()=>{const d=document.documentElement,dark=cssv('--bg')==='#14171b';d.dataset.theme=dark?'light':'dark';drawAll()};
+
+
+/* 0 stats */
+let sCounts=null,sN=0;
+function sVals(){return $('#sIn').value.split(/[\s,;]+/).filter(x=>x!=='').map(x=>Number(x.replace('−','-'))).filter(x=>isFinite(x)).slice(0,8)}
+function drawStats(){const v=sVals(),f=x=>{const r=Math.round(x*1000)/1000;return Math.abs(r)>=1e6?x.toExponential(2):String(r)},L=a=>'['+a.map(f).join(', ')+']';
+  if(v.length<2){['#sMean','#sNorm','#sSoft','#sArg','#sOdds','#sLog','#sEnt','#sSamp'].forEach(i=>$(i).textContent='');$('#sMean').textContent='Enter at least two numbers.';return}
+  if(!sCounts||sCounts.length!==v.length){sCounts=Array(v.length).fill(0);sN=0}
+  const n=v.length,sum=v.reduce((a,b)=>a+b,0);
+  $('#sMean').textContent=`(${v.map(f).join(' + ')}) / ${n} = ${f(sum)} / ${n} = ${f(sum/n)}`;
+  $('#sNorm').textContent=v.every(x=>x>=0)&&sum>0?`total ${f(sum)} → ${v.map(x=>f(x)+'/'+f(sum)).join(', ')} = ${L(v.map(x=>x/sum))}`:`fails: needs non-negative numbers with a positive total (here total = ${f(sum)}${v.some(x=>x<0)?', and some are negative':''}). This is why softmax exponentiates first.`;
+  const e=v.map(x=>Math.exp(x)),Z=e.reduce((a,b)=>a+b,0),pr=e.map(x=>x/Z);
+  $('#sSoft').textContent=`e^x = ${L(e)}, total ${f(Z)} → ${L(pr)} (sums to 1)`;
+  const mx=Math.max(...v),ties=v.map((x,i)=>x===mx?i+1:0).filter(Boolean);
+  $('#sArg').textContent=ties.length>1?`tie between items ${ties.join(', ')} (value ${f(mx)}) — greedy needs a tie-break rule`:`item ${ties[0]} (score ${f(mx)}, probability ${f(pr[ties[0]-1])})`;
+  const o=pr.map((x,i)=>[x,i]).sort((a,b)=>b[0]-a[0]);
+  $('#sOdds').textContent=`item ${o[0][1]+1} vs item ${o[1][1]+1}: ${f(o[0][0])} / ${f(o[1][0])} = ${f(o[0][0]/o[1][0])} = e^(${f(v[o[0][1]])} − ${f(v[o[1][1]])})`;
+  $('#sLog').textContent=`log p = ${L(pr.map(Math.log))} — equal to score − ${f(Math.log(Z))} (the log of the total)`;
+  const H=-pr.reduce((a,x)=>a+(x>0?x*Math.log(x):0),0);
+  $('#sEnt').textContent=`−Σ p·log p = ${f(H)}; maximum for ${n} outcomes = log ${n} = ${f(Math.log(n))} (${Math.round(H/Math.log(n)*100)}% of max)`;
+  $('#sSamp').textContent=sN?`after ${sN} draws: ${sCounts.map((c,i)=>`item ${i+1}: ${c} (expected ${f(sN*pr[i])})`).join(' · ')}`:'Press Draw: each draw picks an item at random with the softmax probabilities.'}
+$('#sIn').oninput=()=>{sCounts=null;drawStats()};
+[['#sEx1','5, 3.6, 3.4'],['#sEx2','−1, 0, 4'],['#sEx3','1, 1, 1, 1']].forEach(([b,x])=>$(b).onclick=()=>{$('#sIn').value=x;sCounts=null;drawStats()});
+$('#sDraw').onclick=()=>{const v=sVals();if(v.length<2)return;const e=v.map(x=>Math.exp(x)),Z=e.reduce((a,b)=>a+b,0);for(let k=0;k<100;k++){let r=Math.random()*Z,i=0;while(i<e.length-1&&(r-=e[i])>0)i++;sCounts[i]++}sN+=100;drawStats()};
+$('#sClear').onclick=()=>{sCounts=null;drawStats()};
+drawStats();
+
+/* 1 tokens */
+const NT=[['mat',5.0],['floor',3.6],['sofa',3.4],['bed',3.0],['roof',2.6],['table',2.4],['moon',0.6],['idea',-0.5],['tax',-1.2],['quickly',-2.0]];
+let gen='';
+function drawTok(){const T=+$('#temp').value,K=+$('#topk').value;$('#tempv').textContent=T.toFixed(2);$('#topkv').textContent=K;
+  const ex=NT.map(([w,l],i)=>i<K?Math.exp(l/T):0),s=ex.reduce((a,b)=>a+b,0);
+  const rows=NT.map(([w],i)=>({l:w,v:ex[i]/s,c:i<K?null:'var(--line)'}));bar($('#tokbars'),rows);return rows}
+$('#temp').oninput=$('#topk').oninput=drawTok;
+$('#sample').onclick=()=>{const rows=drawTok();let r=Math.random(),a=0;for(const x of rows){a+=x.v;if(r<a){gen=` <span class="tok sel">${x.l}</span>`;break}}$('#gen').innerHTML=gen};
+$('#reset1').onclick=()=>{$('#gen').innerHTML='';drawTok()};drawTok();
+
+/* 2a attention goal */
+function drawGoal(){const w=+$('#gWord').value,st=+$('#gStr').value,f=x=>(Math.round(x*1000)/1000).toFixed(3);$('#gStrv').textContent=st.toFixed(1);
+  const word=w?'wide':'tired',q=w?[0,st]:[st,0],r2=Math.SQRT2;
+  const KA=[2,0],KS=[0,2],dA=q[0]*KA[0]+q[1]*KA[1],dS=q[0]*KS[0]+q[1]*KS[1],a=dA/r2,b=dS/r2,ea=Math.exp(a),eb=Math.exp(b),pa=ea/(ea+eb),pb=1-pa;
+  $('#gCalc').textContent=`"${word}" query q = [${q.map(x=>x.toFixed(1)).join(', ')}]  (${w?'looking for a place':'looking for something alive'})
+keys: animal [2, 0] · street [0, 2]
+1) q·k: animal ${f(dA)}, street ${f(dS)}
+2) ÷ √d = √2: ${f(a)}, ${f(b)}
+3) softmax: e^${f(a)} = ${f(ea)}, e^${f(b)} = ${f(eb)} → weights ${f(pa)}, ${f(pb)}
+4) output = ${f(pa)}·V(animal) + ${f(pb)}·V(street)
+   = [${f(pa)}, ${f(pb)}]  (V(animal) = [1, 0], V(street) = [0, 1])`;
+  $('#gA').classList.toggle('sel',pa>0.5);$('#gS').classList.toggle('sel',pb>0.5);
+  bar($('#gBars'),[{l:'animal',v:pa,c:'var(--acc)'},{l:'street',v:pb,c:'var(--acc2)'}])}
+$('#gWord').onchange=$('#gStr').oninput=drawGoal;drawGoal();
+
+/* 2 attention */
+const WORDS='The animal didn\'t cross the street because it was too tired'.split(' ');
+const REF={7:{1:6,5:1.5}}; // 'it' -> animal (strong), street (weak)
+function scoreHead(h,i,j){
+  if(h===0)return j===i-1?4:(j===i?1:-1);
+  if(h===1){if(i===7)return j===1?5:j===5?2.5:j===i?0.5:-1; if(j===i)return 1.5; if(WORDS[j]==='The'||WORDS[j]==='the')return j===i-1?1.2:0; return j===i-1?1.5:0.2}
+  return Math.abs(i-j)<=2?3-Math.abs(i-j):-2}
+let aSel=7;
+function attnRow(i,causal,h){const sc=WORDS.map((_,j)=>causal&&j>i?-Infinity:scoreHead(h,i,j));const m=Math.max(...sc),e=sc.map(x=>Math.exp(x-m)),s=e.reduce((a,b)=>a+b,0);return e.map(x=>x/s)}
+function drawAttn(){const h=+$('#head').value,c=$('#causal').checked;
+  $('#atok').innerHTML=WORDS.map((w,i)=>`<span class="tok ${i===aSel?'sel':''}" data-i="${i}" style="${i===aSel?'':`background:rgba(var(--heat),${(attnRow(aSel,c,h)[i]*0.9).toFixed(2)})`}">${w}</span>`).join('');
+  $$('#atok .tok').forEach(t=>t.onclick=()=>{aSel=+t.dataset.i;drawAttn()});
+  let html='<table class="hm"><tr><th></th>'+WORDS.map(w=>`<th>${w.slice(0,5)}</th>`).join('')+'</tr>';
+  WORDS.forEach((w,i)=>{const r=attnRow(i,c,h);html+=`<tr><th style="text-align:right;${i===aSel?'color:var(--acc2);font-weight:700':''}">${w}</th>`+r.map(v=>`<td style="background:rgba(var(--heat),${v.toFixed(2)});color:${v>.5?'#fff':'var(--mut)'}">${v>0.005?v.toFixed(2):''}</td>`).join('')+'</tr>'});
+  $('#amat').innerHTML=html+'</table>';
+  const r=attnRow(aSel,c,h),top=r.map((v,j)=>[v,j]).sort((a,b)=>b[0]-a[0]).slice(0,2);
+  $('#anote').innerHTML=`Row "<b>${WORDS[aSel]}</b>": the output is Σ weight·V, mostly from "<b>${WORDS[top[0][1]]}</b>" (${top[0][0].toFixed(2)})${top[1]?` and "${WORDS[top[1][1]]}" (${top[1][0].toFixed(2)})`:''}. Head B resolves "it" → "animal" — the classic example from the Illustrated Transformer. Weights are hand-authored, not learned.`}
+$('#head').onchange=$('#causal').onchange=drawAttn;drawAttn();
+
+/* 3 variants */
+function fmtB(b){const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(b<10?2:1)+' '+u[i]}
+function drawVar(){const L=+$('#vL').value,H=+$('#vH').value,d=+$('#vD').value,G=Math.min(+$('#vG').value,H),C=+$('#vC').value,W=+$('#vW').value,T=+$('#vT').value;
+  $('#vLv').textContent=L;$('#vHv').textContent=H;$('#vCv').textContent=C;$('#vWv').textContent=W;
+  const b=2,mha=2*L*H*d*b,rows=[['MHA',mha,'var(--warn)'],['GQA ('+G+' groups)',2*L*G*d*b,'var(--acc2)'],['MQA',2*L*d*b,'var(--acc)'],['MLA (latent '+C+')',L*(C+64)*b,'var(--ok)']];
+  const full=mha*T,out=rows.map(([n,p,c])=>({l:n,v:p*T/full,c,x:`${fmtB(p)}/tok · ${fmtB(p*T)}`}));
+  out.push({l:'MHA + window '+W,v:Math.min(T,W)*mha/full,c:'var(--mut)',x:`${fmtB(mha)}/tok · ${fmtB(Math.min(T,W)*mha)}`});
+  $('#vbars').innerHTML=out.map(r=>`<div class="b" style="grid-template-columns:150px 1fr 230px"><span>${r.l}</span><span><i style="width:${Math.max(.6,r.v*100)}%;background:${r.c}"></i></span><span>${r.x}</span></div>`).join('')+`<div class="note">Cache for one sequence of ${T.toLocaleString()} tokens. Bars are relative to full MHA.</div>`}
+$$('#variants input,#variants select').forEach(e=>e.oninput=drawVar);drawVar();
+
+/* 4 MoE */
+let mSeed=7;
+function drawMoE(){const k=+$('#mK').value,bal=+$('#mB').value/100,E=8,N=64,r=rng(mSeed);$('#mKv').textContent=k;$('#mBv').textContent=Math.round(bal*100);
+  const pop=[2.2,1.6,1.0,0.2,0,0,-0.4,-0.8],load=Array(E).fill(0),drops=0;
+  for(let t=0;t<N;t++){const sc=pop.map((p,e)=>p*(1-bal)+(r()-.5)*2.2+0.0);sc.map((v,e)=>[v,e]).sort((a,b)=>b[0]-a[0]).slice(0,k).forEach(([,e])=>load[e]++)}
+  const tot=N*k,ideal=tot/E,mx=Math.max(...load);
+  $('#mbars').innerHTML=load.map((l,e)=>`<div class="b"><span>Expert ${e+1}</span><span><i style="width:${l/N*100}%;background:${l>ideal*1.5?'var(--warn)':l<ideal*.5?'var(--mut)':'var(--ok)'}"></i></span><span>${l}</span></div>`).join('');
+  $('#mstats').innerHTML=`${N} tokens × top-${k} = ${tot} expert calls; perfectly even = ${ideal.toFixed(0)} each. Busiest expert: <b>${mx}</b> (${(mx/ideal).toFixed(1)}× ideal). Active parameters per token ≈ ${k}/8 of the expert weights — that is why MoE models are large but cheap to run. Red = overloaded, grey = starved.`}
+$('#mK').oninput=$('#mB').oninput=drawMoE;$('#mNew').onclick=()=>{mSeed=Math.random()*1e9|0;drawMoE()};drawMoE();
+
+/* 5 inference */
+let iStep=0,iTimer=null;
+function drawInf(){const P=+$('#iP').value,O=+$('#iO').value,cache=$('#iC').checked;$('#iPv').textContent=P;$('#iOv').textContent=O;
+  const n=P+Math.max(0,iStep-0);let cells='',work=0,naive=0;
+  const total=P+Math.min(Math.max(iStep-1,0),O); // after step s: step0=none,1=prefill,2..=decode
+  for(let t=0;t<(iStep===0?0:total);t++){let cls='cached',lab='';
+    const isPre=t<P;
+    if(iStep===1&&isPre){cls='new'}
+    else if(iStep>1&&t===total-1){cls='new newest'}
+    else if(!cache&&iStep>1){cls='new'}
+    cells+=`<div class="cell" style="${cls.includes('new')?'background:rgba(var(--heat),.8);color:#fff':'background:var(--chip);color:var(--mut)'};${cls.includes('newest')?'outline:2px solid var(--acc2)':''}">${isPre?'P':'G'}</div>`}
+  $('#icells').innerHTML=cells||'<span class="note">Press Step ▶ to start prefill.</span>';
+  // cumulative token-forward-passes
+  for(let s=1;s<=iStep;s++){const len=P+Math.max(0,s-1);work+=s===1?P:(cache?1:len);naive+=s===1?P:len}
+  const m=2*P+O>0?'':'';
+  const phase=iStep===0?'idle':iStep===1?'prefill':iStep-1<O?'decode (token '+(iStep-1)+'/'+O+')':'done';
+  const run=c=>P+Array.from({length:O},(_,i)=>c?1:P+i).reduce((x,y)=>x+y,0);
+  $('#istat').innerHTML=`Phase: <b>${phase}</b> · token-positions computed so far: <b>${work.toLocaleString()}</b> · whole run: <b>${run(cache).toLocaleString()}</b> with this setting vs <b>${run(!cache).toLocaleString()}</b> ${cache?'without':'with'} the cache.`}
+function stepInf(){const O=+$('#iO').value;if(iStep<O+1)iStep++;drawInf();if(iStep>=O+1){clearInterval(iTimer);iTimer=null}}
+$('#iStep').onclick=stepInf;
+$('#iRun').onclick=()=>{if(iTimer)return;iTimer=setInterval(stepInf,150)};
+$('#iReset').onclick=()=>{clearInterval(iTimer);iTimer=null;iStep=0;drawInf()};
+$$('#inference input').forEach(e=>e.oninput=()=>{iStep=0;drawInf()});drawInf();
+
+/* 6 playground */
+let net,data,pRun=false,pEpoch=0,pLoss=0;
+function genData(kind){const r=rng(42),d=[];const N=kind==='spiral'?200:160;
+  if(kind==='xor')for(let i=0;i<N;i++){const x=r()*2-1,y=r()*2-1;d.push([x,y,x*y>0?1:0])}
+  else if(kind==='circle')for(let i=0;i<N;i++){const a=r()*6.283,rad=i%2?0.8+r()*0.2:r()*0.5;d.push([rad*Math.cos(a),rad*Math.sin(a),i%2])}
+  else for(let i=0;i<N;i++){const c=i%2,t=r()*3.2+.3,a=t*1.6+c*Math.PI;d.push([t/3.5*Math.cos(a)+(r()-.5)*.06,t/3.5*Math.sin(a)+(r()-.5)*.06,c])}
+  return d}
+function initNet(){const L=+$('#pLay').value,n=+$('#pNeu').value,sizes=[2,...Array(L).fill(n),1],r=rng(3);
+  net={sizes,W:[],B:[]};for(let l=1;l<sizes.length;l++){const s=Math.sqrt(1/sizes[l-1]);net.W.push(Array.from({length:sizes[l]},()=>Array.from({length:sizes[l-1]},()=>(r()*2-1)*s*1.7)));net.B.push(Array(sizes[l]).fill(0))}
+  data=genData($('#pData').value);pEpoch=0;pLoss=0}
+function fwd(x){const A=[x];for(let l=0;l<net.W.length;l++){const last=l===net.W.length-1,a=net.W[l].map((w,j)=>{let z=net.B[l][j];for(let i=0;i<w.length;i++)z+=w[i]*A[l][i];return last?1/(1+Math.exp(-z)):Math.tanh(z)});A.push(a)}return A}
+function trainEpoch(lr){let loss=0;for(let k=data.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[data[k],data[j]]=[data[j],data[k]]}
+  for(const [x,y,t] of data){const A=fwd([x,y]),out=A[A.length-1][0];loss+=-(t*Math.log(out+1e-9)+(1-t)*Math.log(1-out+1e-9));
+    let d=[out-t];for(let l=net.W.length-1;l>=0;l--){const nd=Array(net.sizes[l]).fill(0);for(let j=0;j<net.W[l].length;j++){for(let i=0;i<net.W[l][j].length;i++){nd[i]+=net.W[l][j][i]*d[j];net.W[l][j][i]-=lr*d[j]*A[l][i]}net.B[l][j]-=lr*d[j]}
+      if(l>0)d=nd.map((v,i)=>v*(1-A[l][i]*A[l][i]))}}
+  pEpoch++;pLoss=loss/data.length}
+function drawPG(){const cv=$('#pcv'),c=cv.getContext('2d'),S=36,cs=cv.width/S;
+  for(let i=0;i<S;i++)for(let j=0;j<S;j++){const p=fwd([(i+.5)/S*2-1,1-(j+.5)/S*2]).pop()[0];c.fillStyle=`rgba(${p>.5?'232,89,12':'59,91,219'},${.12+Math.abs(p-.5)*.7})`;c.clearRect(i*cs,j*cs,cs,cs);c.fillRect(i*cs,j*cs,cs,cs)}
+  let ok=0;for(const [x,y,t] of data){const p=fwd([x,y]).pop()[0];if((p>.5)===(t===1))ok++;c.beginPath();c.arc((x+1)/2*cv.width,(1-y)/2*cv.height,4,0,7);c.fillStyle=t?'#e8590c':'#3b5bdb';c.fill();c.strokeStyle='#fff';c.lineWidth=1.2;c.stroke()}
+  $('#pstat').innerHTML=`Epoch <b>${pEpoch}</b> · loss <b>${pLoss.toFixed(3)}</b> · accuracy <b>${(ok/data.length*100).toFixed(0)}%</b> · parameters ${net.W.reduce((a,w,l)=>a+w.length*w[0].length+net.B[l].length,0)}`}
+function loopPG(){if(!pRun)return;for(let i=0;i<3;i++)trainEpoch(+$('#pLr').value);drawPG();requestAnimationFrame(loopPG)}
+$('#pPlay').onclick=()=>{pRun=!pRun;$('#pPlay').textContent=pRun?'⏸ Pause':'▶ Train';if(pRun)loopPG()};
+$('#pReset').onclick=()=>{initNet();drawPG()};$$('#pData,#pLay,#pNeu').forEach(e=>e.onchange=()=>{initNet();drawPG()});
+initNet();drawPG();
+
+/* 7 features */
+const FEAT=[
+['F-1042 Landmarks & bridges',['bridge','golden','gate','tower','monument'],['suspension','fog','tourist','iconic'],'var(--acc2)'],
+['F-3317 Programming code',['python','function','debug','code','compile','bug'],['def','return','error','stack'],'var(--acc)'],
+['F-0581 Weather & fog',['fog','rain','storm','mist','cloud','shrouded'],['forecast','humid','overcast','drizzle'],'var(--ok)'],
+['F-2209 First-person narrative',['i','my','me','we'],['wrote','felt','saw','decided'],'var(--warn)'],
+['F-4470 Past tense verbs',['was','were','wrote','went','had'],['said','made','took'],'var(--mut)']];
+$('#fSt').innerHTML='<option value="-1">(none)</option>'+FEAT.map((f,i)=>`<option value="${i}">${f[0]}</option>`).join('');
+function drawFeat(){const txt=$('#fIn').value,toks=txt.split(/(\W+)/),lw=toks.map(t=>t.toLowerCase());
+  const act=FEAT.map(f=>lw.map(t=>f[1].includes(t)?1:0));
+  $('#fOut').innerHTML=toks.map((t,i)=>{const hits=FEAT.map((f,k)=>act[k][i]?k:-1).filter(k=>k>=0);if(!hits.length)return t.replace(/</g,'&lt;');return `<span class="pill" style="border:2px solid ${FEAT[hits[0]][3]}" title="${hits.map(k=>FEAT[k][0]).join(', ')}">${t}</span>`}).join('');
+  const st=+$('#fSt').value,s=+$('#fStr').value;$('#fStrv').textContent=s;
+  const base=[['the',3],['it',2.4],['a',2.2],['and',2]];if(st>=0)FEAT[st][2].forEach((w,i)=>base.push([w,0.5+s*0.55-i*.15]));
+  FEAT.forEach(()=>{});const ex=base.map(([w,l])=>[w,Math.exp(l)]),z=ex.reduce((a,b)=>a+b[1],0);
+  const sums=FEAT.map((f,k)=>({l:f[0],v:Math.min(1,act[k].reduce((a,b)=>a+b,0)/3),c:f[3],t:act[k].reduce((a,b)=>a+b,0)}));
+  $('#fbars').innerHTML=sums.map(r=>`<div class="b" style="grid-template-columns:210px 1fr 70px"><span>${r.l}</span><span><i style="width:${r.v*100}%;background:${r.c}"></i></span><span>${r.t} hit${r.t===1?'':'s'}</span></div>`).join('')+'<div style="margin-top:10px"><b>Toy next-word distribution:</b> '+ex.sort((a,b)=>b[1]-a[1]).map(([w,e])=>`<span class="pill">${w} ${(e/z*100).toFixed(0)}%</span>`).join('')+'</div>'}
+$('#fIn').oninput=$('#fSt').onchange=$('#fStr').oninput=drawFeat;drawFeat();
+
+/* 9 languages */
+const LS=[['English','The cat sat on the mat.'],['Spanish','El gato se sentó en la alfombra.'],['German','Die Katze saß auf der Matte.'],['Finnish','Kissa istui matolla.'],['Turkish','Kedi paspasın üstünde oturdu.'],['Russian','Кошка сидела на коврике.'],['Chinese','猫坐在垫子上。'],['Japanese','猫がマットの上に座った。']];
+const LV0=['The',' cat',' sat',' on',' the',' mat','.',' in',' en',' la',' de',' der',' auf',' to','El',' se','Die',' al',' g','ato','sent','fom','bra','Kat','ze',' sa',' Mat','te',' K','ol','la','ed',' pas','pas',' ot','ur','du',' st','er','en','an','at','on','st','ss','ta','ka','de','ie','in','ou','ra','to','ma','el','ll','is','it','ut','ti','un','ü','ı'];
+const LV1=LV0.concat(['El',' gato',' se',' sentó',' alfombra','Die',' Katze',' saß',' Matte','Kissa',' istui',' mat','olla','Kedi',' paspas','ın',' üstünde',' oturdu','Кошка',' сидела',' на',' ков','рике','猫','坐','在','垫子','上','。','が','マット','の','に','座った']);
+const enc=new TextEncoder();
+function toyTok(t,V){const out=[];let i=0;while(i<t.length){let best='';for(const v of V)if(v.length>best.length&&t.startsWith(v,i))best=v;
+  if(best){out.push([best,0]);i+=best.length;continue}
+  const cp=String.fromCodePoint(t.codePointAt(i)),n=cp.length;
+  if(/[A-Za-z ]/.test(cp)){out.push([cp,0])}else{for(const b of enc.encode(cp))out.push(['<'+b.toString(16).toUpperCase()+'>',1])}
+  i+=n}return out}
+if(!$('#lShow').options.length)$('#lShow').innerHTML=LS.map(([n],i)=>`<option value="${i}"${i===6?' selected':''}>${n}</option>`).join('');
+function drawLangs(){const V=+$('#lTok').value?LV1:LV0,k=+$('#lShow').value,res=LS.map(([n,t])=>[n,t,toyTok(t,V)]),en=res[0][2].length,mx=Math.max(...res.map(r=>r[2].length));
+  const [n,t,tk]=res[k];
+  $('#lChips').innerHTML=`<span class="meta">${n}: "${t}" → ${tk.length} tokens</span><br>`+tk.map(([x,b])=>`<span class="tok" style="cursor:default${b?';opacity:.65;font-size:11px':''}">${x.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/ /g,'▁')}</span>`).join('');
+  bar($('#lBars'),res.map(([n,,tk],i)=>({l:n,v:tk.length/mx,c:i===k?'var(--acc2)':null})),r=>{const c=res.find(x=>x[0]===r.l)[2].length;return `${c} · ${(c/en).toFixed(1)}×`});
+  const worst=res.slice().sort((a,b)=>b[2].length-a[2].length)[0];
+  $('#lNote').innerHTML=+$('#lTok').value?`With a vocabulary that includes these languages' words and characters, every sentence costs about the same number of tokens (English ${en}, highest ${worst[0]} ${worst[2].length}). This is why newer tokenizers are trained on multilingual text.`:`The English-heavy vocabulary covers English words whole, covers other Latin-script languages only with common fragments and single letters, and falls back to raw UTF-8 bytes (shown faded, like &lt;E7&gt;) for anything else: a Cyrillic letter is 2 bytes, a Chinese or Japanese character 3. ${worst[0]} costs ${(worst[2].length/en).toFixed(1)}× as many tokens as English for the same meaning. Toy vocabularies, hand-made for this sentence; real tokenizers have 50k–250k entries but show the same effect.`}
+$('#lTok').onchange=$('#lShow').onchange=drawLangs;drawLangs();
+
+/* 8 atlas */
+const CL={
+ animals:[-.62,.45,'#e8590c','cat dog horse tiger whale eagle shark rabbit'],
+ fruit:[-.2,-.5,'#2f9e44','apple banana mango cherry grape lemon peach pear'],
+ vehicles:[.55,.5,'#3b5bdb','car truck bicycle train plane boat tram scooter'],
+ countries:[.62,-.45,'#ae3ec9','France Japan Brazil Kenya Canada India Peru Norway'],
+ emotions:[-.7,-.4,'#e64980','joy anger fear love grief pride calm envy'],
+ code:[.05,.08,'#0c8599','python rust function loop array stack compile pointer']};
+const PTS=[];{const r=rng(11);Object.entries(CL).forEach(([k,[cx,cy,col,ws]])=>ws.split(' ').forEach(w=>PTS.push({w,k,col,x:cx+(r()-.5)*.38,y:cy+(r()-.5)*.38})));
+  // a few bridge words between clusters
+  const mv=(w,a,b)=>{const p=PTS.find(p=>p.w===w);p.x=(p.x+a.x)/2;p.y=(p.y+a.y)/2};}
+let aHover=-1,aPin=-1,aQuery='';
+function neighbors(i,n=5){const p=PTS[i];return PTS.map((q,j)=>({j,d:Math.hypot(p.x-q.x,p.y-q.y)})).filter(o=>o.j!==i).sort((a,b)=>a.d-b.d).slice(0,n)}
+function drawAtlas(){const cv=$('#acv'),c=cv.getContext('2d'),W=cv.width,H=cv.height,X=p=>(p.x+1)/2*(W-80)+40,Y=p=>(1-p.y)/2*(H-60)+30;
+  c.clearRect(0,0,W,H);c.font='13px system-ui';
+  Object.entries(CL).forEach(([k,[cx,cy,col]])=>{c.fillStyle=col+'18';c.beginPath();c.arc(X({x:cx}),Y({y:cy}),70,0,7);c.fill();c.fillStyle=col;c.globalAlpha=.7;c.fillText(k.toUpperCase(),X({x:cx})-24,Y({y:cy})-78);c.globalAlpha=1});
+  const f=aPin>=0?aPin:aHover,nb=f>=0?neighbors(f).map(o=>o.j):[],q=aQuery.toLowerCase();
+  if(f>=0){c.strokeStyle=cssv('--mut');nb.forEach(j=>{c.beginPath();c.moveTo(X(PTS[f]),Y(PTS[f]));c.lineTo(X(PTS[j]),Y(PTS[j]));c.stroke()})}
+  PTS.forEach((p,i)=>{const hit=q&&p.w.toLowerCase().includes(q),dim=(q&&!hit)||(f>=0&&i!==f&&!nb.includes(i));c.globalAlpha=dim?.25:1;c.fillStyle=p.col;c.beginPath();c.arc(X(p),Y(p),i===f?7:5,0,7);c.fill();
+    if(!dim||hit){c.fillStyle=cssv('--ink');c.fillText(p.w,X(p)+8,Y(p)+4)}c.globalAlpha=1});
+  $('#aInfo').innerHTML=f>=0?`Nearest to <b>${PTS[f].w}</b>: ${nb.map(j=>PTS[j].w).join(', ')}${aPin>=0?' (pinned — click again to unpin)':''}`:'Hover or click a point.'}
+function atlasIdx(e){const cv=$('#acv'),r=cv.getBoundingClientRect(),sx=cv.width/r.width,mx=(e.clientX-r.left)*sx,my=(e.clientY-r.top)*sx,W=cv.width,H=cv.height;let best=-1,bd=14;PTS.forEach((p,i)=>{const d=Math.hypot((p.x+1)/2*(W-80)+40-mx,(1-p.y)/2*(H-60)+30-my);if(d<bd){bd=d;best=i}});return best}
+$('#acv').onmousemove=e=>{const i=atlasIdx(e);if(i!==aHover){aHover=i;drawAtlas()}};
+$('#acv').onclick=e=>{const i=atlasIdx(e);aPin=(i===aPin)?-1:i;drawAtlas()};
+$('#aQ').oninput=e=>{aQuery=e.target.value;drawAtlas()};
+
+function drawAll(){drawAttn();drawPG();drawAtlas()}
+drawAtlas();
+
+/* ================= Part 2: agent frameworks ================= */
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const CHECKED='2026-11-17';
+/*FW-DATA-START*/
+const FW=[
+{id:'langchain',name:'LangChain',group:'Agent frameworks — the LangChain family & Pydantic',
+ tag:'LangChain · Python & TypeScript · MIT · v1.5.0 (Nov 2026)',
+ pitch:'Since v1 (Oct 2025), LangChain is the LangChain team\'s <b>agent harness</b>: <code>create_agent</code> plus one model interface for every provider, tools and middleware, running on LangGraph underneath. It also keeps its integrations for document loaders, splitters, embeddings and vector stores.',
+ concepts:[['Agent (create_agent)','Model + harness: prompt, tools and middleware wired into a loop.','create_agent'],['Models','One chat-model interface across providers, picked with a "provider:model" string.','model='],['Tools','Plain Python functions (or @tool) the model can call.','def get_weather|tools='],['Messages','The conversation in and out; v1 adds standard content_blocks across providers.','messages|content_blocks'],['Middleware','Hooks such as before_model and wrap_tool_call; prebuilt ones for summarisation and human-in-the-loop.','']],
+ flow:[['invoke','You pass a list of messages.'],['before_model','Middleware may trim, summarise or add context.'],['model','The chat model answers or asks for tools.'],['tools','Requested tools run; results are appended as messages.'],['answer','No more tool calls: the last message is the answer.']],
+ loop:'Model → tools → model repeats until the model replies without tool calls. Built as a LangGraph graph, so it inherits persistence and streaming.',loopShort:'model ⇄ tools',
+ lang:'Python',quick:'https://docs.langchain.com/oss/python/langchain/quickstart',
+ code:`from langchain.agents import create_agent
+
+def get_weather(city: str) -> str:
+    """Get weather for a given city."""
+    return f"It's always sunny in {city}!"
+
+agent = create_agent(model="openai:gpt-6.1-sol", tools=[get_weather],
+                     system_prompt="You are a helpful assistant")
+result = agent.invoke(
+    {"messages": [{"role": "user", "content": "What's the weather in San Francisco?"}]})
+print(result["messages"][-1].content_blocks)`,
+ pick:'You want a standard agent quickly, many provider and data integrations, and a clear upgrade path to LangGraph when the flow gets complex.',
+ skip:'You depend on old chains/retrievers tutorials — those moved to <code>langchain-classic</code> in v1.',
+ docs:[['Docs','https://docs.langchain.com/oss/python/langchain/overview'],['GitHub','https://github.com/langchain-ai/langchain'],['PyPI','https://pypi.org/project/langchain/']],
+ status:'v1.0 shipped 2025-10-17 together with LangGraph 1.0. <code>create_agent</code> replaces <code>langgraph.prebuilt.create_react_agent</code>; legacy chains, retrievers and the hub moved to <code>langchain-classic</code>.',
+ fix:'I first called LangChain "the older library of building blocks for documents, retrieval and prompt chains". Its v1 docs present it as an agent harness built on LangGraph; the retrieval integrations remain, the chains moved to langchain-classic.',
+ fit:{py:1,ts:1,multi:1,durable:1,typed:1,rag:1,memory:1,prov:'any'}},
+{id:'langgraph',name:'LangGraph',group:'Agent frameworks — the LangChain family & Pydantic',
+ tag:'LangChain · Python & TypeScript · MIT · v1.2.22 (Nov 2026)',
+ pitch:'A <b>low-level orchestration runtime for long-running, stateful agents</b>. You draw the workflow as a graph of nodes over shared state; it can loop, branch, run nodes in parallel, and checkpoint every step so a run can pause for a human and resume later.',
+ concepts:[['State','Shared data every node reads and updates.','MessagesState'],['Nodes','Functions that do one step and return state updates.','add_node|def mock_llm'],['Edges','Fixed or conditional (a routing function reads state and picks the next node).','add_edge|START|END'],['Reducers','Rules for merging updates into state; without one, a new value replaces the old.',''],['Checkpointer','Saves state at each super-step so runs can resume, pause for humans, and keep memory.','compile']],
+ flow:[['invoke','Initial state goes in at START.'],['super-step','Every node with fresh input runs; nodes in the same step run in parallel.'],['merge','Their updates merge into state via reducers.'],['checkpoint','State is saved (if a checkpointer is configured).'],['route','Edges pick the next nodes; END or no active nodes stops the run.']],
+ loop:'Super-steps repeat while any node has input waiting (Pregel-style message passing).',loopShort:'next super-step',
+ lang:'Python',quick:'https://docs.langchain.com/oss/python/langgraph/quickstart',
+ code:`from langgraph.graph import StateGraph, MessagesState, START, END
+
+def mock_llm(state: MessagesState):
+    return {"messages": [{"role": "ai", "content": "hello world"}]}
+
+graph = StateGraph(MessagesState)
+graph.add_node(mock_llm)
+graph.add_edge(START, "mock_llm")
+graph.add_edge("mock_llm", END)
+graph = graph.compile()
+graph.invoke({"messages": [{"role": "user", "content": "hi!"}]})`,
+ pick:'Several agents or steps share state, the flow has loops and branches, or runs must survive restarts and wait for human approval.',
+ skip:'A single agent with a few tools is all you need — the graph is extra ceremony; <code>create_agent</code> already runs on it.',
+ docs:[['Docs','https://docs.langchain.com/oss/python/langgraph/overview'],['GitHub','https://github.com/langchain-ai/langgraph'],['Persistence','https://docs.langchain.com/oss/python/langgraph/persistence']],
+ status:'v1.0 on 2025-10-17; the prebuilt <code>create_react_agent</code> is superseded by LangChain\'s <code>create_agent</code>.',
+ fit:{py:1,ts:1,multi:2,durable:2,typed:1,memory:1,prov:'any'}},
+{id:'pydantic-ai',name:'Pydantic AI',group:'Agent frameworks — the LangChain family & Pydantic',
+ tag:'Pydantic · Python · MIT · v2.69.0 (Nov 2026)',
+ pitch:'A <b>model-agnostic, type-safe agent framework</b> from the Pydantic team: typed dependencies, typed tools and <b>validated structured output</b>; switching provider is a model-string change. V2 (June 2026) adds <i>capabilities</i>, reusable bundles of tools, hooks and instructions.',
+ concepts:[['Agent','Agent[Deps, Output]: instructions, tools, output type, model and settings in one object.','Agent\\('],['Output type','The validated type a run must end with.','output_type|class Sentiment|BaseModel'],['Tools','Functions the model can call during a run.',''],['Dependencies','Typed dependency injection for instructions, tools and validators.',''],['Models','"provider:model" strings; same code across providers.','openai:'],['Capabilities','V2 primitive: reusable bundles of tools, hooks, instructions and settings.','']],
+ flow:[['run_sync','Your prompt enters the agent graph.'],['UserPromptNode','Builds the request from instructions and history.'],['ModelRequestNode','Calls the model.'],['CallToolsNode','Runs tool calls, or validates the final output against output_type.'],['End','Valid output ends the run; invalid output is sent back for a retry.']],
+ loop:'Model request → tool calls → model request until the output validates. agent.iter() lets you step through the nodes yourself.',loopShort:'until output validates',
+ lang:'Python',quick:'https://pydantic.dev/docs/ai/',
+ code:`from pydantic import BaseModel
+from pydantic_ai import Agent
+
+class Sentiment(BaseModel):
+    label: str
+    score: float
+
+agent = Agent('openai:gpt-6.1-sol', output_type=Sentiment)
+result = agent.run_sync('How are people feeling about the Extract app?')
+print(result.output)
+#> label='positive' score=0.9`,
+ pick:'One agent whose output must be a typed object your code can trust, in a codebase already on Pydantic and type checking.',
+ skip:'You need a big multi-agent graph with checkpointed state — LangGraph is more established there (they can be combined).',
+ docs:[['Docs','https://pydantic.dev/docs/ai/'],['GitHub','https://github.com/pydantic/pydantic-ai'],['Output','https://pydantic.dev/docs/ai/core-concepts/output/']],
+ status:'v1.0 on 2025-09-05, V2.0 on 2026-06-23 with a "harness-first" design. Docs moved from ai.pydantic.dev to pydantic.dev/docs/ai. Releases are very frequent.',
+ fix:'I called it "lighter". The docs don\'t claim that; they pitch it as a typed, extensible, model-agnostic agent loop with durable execution, evals and OpenTelemetry.',
+ fit:{py:1,typed:2,durable:1,multi:1,minimal:1,prov:'any'}},
+{id:'crewai',name:'CrewAI',group:'Agent frameworks — general purpose',
+ tag:'crewAI Inc. · Python 3.10–3.13 · MIT · v1.15.41 (Nov 2026)',
+ pitch:'Define <b>role-playing agents</b> (role, goal, backstory) and <b>tasks</b>, group them into a <b>crew</b>, and let a process run them. In apps, event-driven <b>Flows</b> are now the backbone and crews are units of work inside them.',
+ concepts:[['Agent','A role, a goal and a backstory, plus its own tools.','Agent\\(|role=|goal=|backstory='],['Task','A description and expected_output, assigned to an agent.','Task\\(|expected_output|description='],['Crew','Agents and tasks that work together.','Crew\\('],['Process','Sequential (default) or hierarchical, where a manager agent delegates and checks.','Process'],['Flow','Event-driven workflow (@start / @listen) with typed state that kicks off crews.',''],['Tools','Connect agents to APIs, databases and local tools.','']],
+ flow:[['kickoff','crew.kickoff(inputs) starts the crew.'],['assign','The process picks the next task: in order, or a manager delegates.'],['agent works','The task\'s agent reasons and calls its tools.'],['hand on','Its output becomes context for the next task.'],['result','The last task\'s output is the crew result.']],
+ loop:'Repeats per task. In a Flow, @listen methods fire as earlier steps finish, and each can kick off a crew.',loopShort:'next task',
+ lang:'Python',quick:'https://docs.crewai.com/en/quickstart',
+ code:`from crewai import Agent, Task, Crew, Process
+
+analyst = Agent(role="Data Analyst", goal="Analyze data trends in the market",
+                backstory="An experienced data analyst with a background in economics")
+task = Task(description="Collect recent market data and identify trends.",
+            expected_output="A report summarizing key trends in the market.",
+            agent=analyst)
+crew = Crew(agents=[analyst], tasks=[task], process=Process.sequential)
+result = crew.kickoff(inputs={})
+print(result.raw)`,
+ pick:'You think in "a team of specialists": quick multi-agent prototypes where roles and tasks describe the work well.',
+ skip:'You want fine control over every model call and state transition — the role abstraction hides it.',
+ docs:[['Docs','https://docs.crewai.com/'],['GitHub','https://github.com/crewAIInc/crewAI'],['Flows','https://docs.crewai.com/en/concepts/flows']],
+ status:'v1.0 on 2025-10-20. New projects default to JSONC config (<code>crew.jsonc</code>) and a Flow-first quickstart; the YAML + <code>@CrewBase</code> layout most tutorials show is now <code>--classic</code>. Supports Python below 3.14.',
+ fix:'"Agents by role working as a crew" is right but incomplete: the docs now put Flows at the centre, with crews as steps inside them.',
+ fit:{py:1,multi:2,durable:1,memory:1,typed:1,prov:'any'}},
+{id:'openai-agents',name:'OpenAI Agents SDK',group:'Agent frameworks — general purpose',
+ tag:'OpenAI · Python & TypeScript · MIT · v0.24.0 (Oct 2026)',
+ pitch:'<b>Very few abstractions</b>: agents (an LLM with instructions and tools), <b>handoffs</b> between agents and <b>guardrails</b> on input and output, plus a Runner, sessions and built-in tracing. Other providers work through adapters, but it fits best on OpenAI\'s Responses API.',
+ concepts:[['Agent','An LLM with instructions and tools.','Agent\\('],['Handoffs','One agent passes control to another, or calls it as a tool.',''],['Guardrails','Validate inputs and outputs; a tripwire stops the run.',''],['Runner','Runs the loop: run, run_sync or run_streamed, up to max_turns.','Runner'],['Sessions','Persistent memory of the conversation across runs.',''],['Tracing','Every run is traced for debugging; uploads to OpenAI by default.','']],
+ flow:[['Runner.run','Starts with the first agent.'],['LLM call','The current agent\'s model responds.'],['tool calls','Tools run and results are appended.'],['handoff?','A handoff switches the current agent.'],['final output','Text with no tool calls ends the run.']],
+ loop:'Repeats until final output; exceeding max_turns raises MaxTurnsExceeded.',loopShort:'until final output',
+ lang:'Python',quick:'https://openai.github.io/openai-agents-python/quickstart/',
+ code:`from agents import Agent, Runner
+
+agent = Agent(name="Assistant", instructions="You are a helpful assistant")
+
+result = Runner.run_sync(agent, "Write a haiku about recursion in programming.")
+print(result.final_output)`,
+ pick:'You are on OpenAI models and want small primitives for handoffs between agents, guardrails and tracing out of the box.',
+ skip:'Your main models are elsewhere: adapters (LiteLLM, Any-LLM) are marked beta, and tracing uploads to OpenAI by default.',
+ docs:[['Docs','https://openai.github.io/openai-agents-python/'],['GitHub','https://github.com/openai/openai-agents-python'],['JS/TS','https://openai.github.io/openai-agents-js/']],
+ status:'Still pre-1.0 (package <code>openai-agents</code>, import <code>agents</code>). Newer docs add sandbox agents, realtime/voice agents and sessions.',
+ fix:'"Tied mostly to OpenAI" was too strong: other providers are supported through OpenAI-compatible endpoints and adapters, though OpenAI-hosted tools and default tracing favour OpenAI.',
+ fit:{py:1,ts:1,multi:2,typed:1,memory:1,code:1,minimal:1,prov:'openai'}},
+{id:'claude-agent-sdk',name:'Claude Agent SDK',group:'Agent frameworks — general purpose',
+ tag:'Anthropic · Python & TypeScript · pre-1.0 (Nov 2026)',
+ pitch:'Anthropic\'s SDK that gives you <b>the same tools, agent loop and context management that power Claude Code</b>, as a library. Built-in file, shell and web tools work out of the box; you add your own over MCP and control them with permissions and hooks.',
+ concepts:[['query() / ClaudeSDKClient','query() starts the loop and streams messages; the client keeps a two-way conversation.','query\\('],['Built-in tools','Claude Code\'s Read, Write, Edit, Bash, Glob, web search…','allowed_tools'],['MCP / custom tools','External tools over MCP; Python @tool functions run as in-process MCP servers.',''],['Permissions','Which tools run automatically and which need approval.','permission_mode|allowed_tools'],['Hooks','Your code at lifecycle points: inspect, change or block tool calls.',''],['Sessions','Keep context across exchanges; resume or fork later.','']],
+ flow:[['query','Your prompt and options.'],['Claude','Answers or requests tools.'],['permissions & hooks','Each tool call is checked and may be blocked.'],['tools run','Results go back to Claude.'],['ResultMessage','Final text, cost, usage and session ID.']],
+ loop:'The same loop as Claude Code: repeats until Claude replies without tool calls.',loopShort:'until no tool calls',
+ lang:'Python',quick:'https://code.claude.com/docs/en/agent-sdk/quickstart',
+ code:`import asyncio
+from claude_agent_sdk import query, ClaudeAgentOptions, AssistantMessage
+async def main():
+    async for message in query(
+        prompt="Review utils.py for bugs that would cause crashes. Fix any issues you find.",
+        options=ClaudeAgentOptions(allowed_tools=["Read", "Edit", "Glob"], permission_mode="acceptEdits"),
+    ):
+        if isinstance(message, AssistantMessage):
+            for block in message.content:
+                if hasattr(block, "text"):
+                    print(block.text)
+asyncio.run(main())`,
+ pick:'Your agent works on files and shell commands (coding, ops, research over a folder) and you want a proven loop with permissions built in.',
+ skip:'You need a model-agnostic framework — it runs Claude models.',
+ docs:[['Docs','https://code.claude.com/docs/en/agent-sdk/overview'],['Python','https://github.com/anthropics/claude-agent-sdk-python'],['TypeScript','https://github.com/anthropics/claude-agent-sdk-typescript']],
+ status:'Renamed from the Claude Code SDK in September 2025 (<code>ClaudeCodeOptions</code> → <code>ClaudeAgentOptions</code>). Both packages bundle the Claude Code binary. Python package: MIT; npm: see README; use is under Anthropic\'s Commercial Terms.',
+ fit:{py:1,ts:1,code:2,memory:1,minimal:1,multi:1,prov:'claude'}},
+{id:'ms-agent-framework',name:'Microsoft Agent Framework',group:'Agent frameworks — general purpose',
+ tag:'Microsoft · Python, .NET, Go (preview) · MIT · v1.26.0 (Nov 2026)',
+ pitch:'Microsoft\'s framework for <b>single agents and multi-agent workflows</b>, described by Microsoft as the <b>direct successor to both AutoGen and Semantic Kernel</b>, built by the same teams. Graph workflows have checkpointing and human-in-the-loop.',
+ concepts:[['Agent','An LLM that processes input, calls tools and MCP servers, and responds.','Agent\\('],['Workflows','Graph or functional paths through agents and functions, with checkpoints and human approval.',''],['Chat client','The provider client the agent calls the model through (e.g. Foundry).','FoundryChatClient|client='],['Agent session','Holds the state of one conversation.',''],['Context providers','Supply memory and context to each run.',''],['Middleware','Intercepts agent actions, requests and responses.','']],
+ flow:[['agent.run','Input plus instructions.'],['chat client','Sends the request to the model.'],['tools / MCP','Tool calls run through middleware.'],['response','Returned to you.'],['session','State carried to the next run.']],
+ loop:'For multi-step processes, a Workflow runs agents and functions along an explicit graph instead.',loopShort:'next run / workflow step',
+ lang:'Python',quick:'https://learn.microsoft.com/en-us/agent-framework/overview/agent-framework-overview',
+ code:`import asyncio
+from agent_framework import Agent
+from agent_framework.foundry import FoundryChatClient
+from azure.identity import AzureCliCredential
+async def main():
+    agent = Agent(
+        client=FoundryChatClient(project_endpoint="https://your-foundry-service.services.ai.azure.com/api/projects/your-foundry-project", model="gpt-5.4-mini", credential=AzureCliCredential()),
+        name="HelloAgent",
+        instructions="You are a friendly assistant. Keep your answers brief.",
+    )
+    print(await agent.run("What is the largest city in France?"))
+asyncio.run(main())`,
+ pick:'You are on Azure / .NET, or migrating from AutoGen or Semantic Kernel, and want supported workflows with checkpoints.',
+ skip:'You want the newest AutoGen tutorials to keep working — AutoGen\'s README says it is archived and community-managed.',
+ docs:[['Docs','https://learn.microsoft.com/en-us/agent-framework/'],['GitHub','https://github.com/microsoft/agent-framework']],
+ status:'GA 1.0 on 2026-04-02. Migration guides exist from AutoGen and from Semantic Kernel; Semantic Kernel\'s package still ships releases.',
+ fix:'I said AutoGen and Semantic Kernel "were merged into" it. Microsoft calls it their direct successor; the old repos still exist (Semantic Kernel still releases), and it is not only multi-agent.',
+ fit:{py:1,multi:2,durable:2,memory:1,typed:1,prov:'any'}},
+{id:'google-adk',name:'Google ADK',group:'Agent frameworks — general purpose',
+ tag:'Google · Python, TypeScript, Go, Java, Kotlin · Apache-2.0 · v2.14.1 (Nov 2026)',
+ pitch:'Google\'s open-source, <b>code-first Agent Development Kit</b> for building, evaluating and deploying agents. ADK 2.0 (2026) runs agents, tools and functions as nodes in a <b>graph workflow runtime</b>.',
+ concepts:[['Agent (LlmAgent)','A self-contained unit that acts towards a goal; Agent is an alias of LlmAgent.','Agent\\('],['Tools','Functions, MCP, OpenAPI and built-ins such as google_search.','tools=|def get_current_time'],['Runner','Entry point that orchestrates one user query.',''],['Session / State','Holds history and state for one conversation; the SessionService saves it.',''],['Events','Messages passed between the Runner and the agent logic.',''],['Workflows','Graph, sequential, loop and parallel orchestration of agents and nodes.','']],
+ flow:[['Runner','Receives the user query.'],['agent','Yields an event: a model response or a tool call.'],['commit','The Runner saves the state change via the SessionService.'],['resume','The agent continues with updated state.'],['final event','The answer is returned.']],
+ loop:'The agent pauses after each event until the Runner commits it, then resumes.',loopShort:'event by event',
+ lang:'Python',quick:'https://adk.dev/get-started/python/',
+ code:`# my_agent/agent.py   ->  run with: adk run my_agent   (or: adk web)
+from google.adk.agents.llm_agent import Agent
+
+def get_current_time(city: str) -> dict:
+    """Returns the current time in a specified city."""
+    return {"status": "success", "city": city, "time": "10:30 AM"}
+
+root_agent = Agent(
+    model='gemini-flash-latest', name='root_agent',
+    description='Tells the current time in a specified city.',
+    instruction='You are a helpful assistant. Use get_current_time for city times.',
+    tools=[get_current_time],
+)`,
+ pick:'You are on Gemini or Google Cloud, or need one framework across Python, TypeScript, Go and Java.',
+ skip:'You rely on 1.x patterns: 2.0 changed how runs execute (pin <code>google-adk~=1.0</code> to stay).',
+ docs:[['Docs','https://adk.dev/'],['GitHub','https://github.com/google/adk-python'],['Workflows','https://adk.dev/workflows/']],
+ status:'2.0 GA: Python 2026-05-19, Go 2026-06-30, TypeScript 2026-08-21. Docs moved from google.github.io/adk-docs to adk.dev. In TypeScript, Sequential/Parallel/Loop agents are deprecated.',
+ fit:{py:1,ts:1,multi:2,durable:1,memory:1,prov:'gemini'}},
+{id:'agno',name:'Agno',group:'Agent frameworks — general purpose',
+ tag:'Agno (formerly Phidata) · Python · Apache-2.0 · v3.2.0 (Nov 2026)',
+ pitch:'A Python SDK for <b>agents, teams and workflows</b>, plus <b>AgentOS</b>, a runtime that serves them as an API, MCP server or chat UI. Memory, knowledge, storage and human-in-the-loop are add-ons on the agent. It was renamed from Phidata in early 2025.',
+ concepts:[['Agent','Builds context, calls the model, runs tools, returns a RunOutput.','Agent\\('],['Team','A leader agent delegates to members by role and combines the results.',''],['Workflow','Steps over agents, teams and functions: sequential, parallel, loops, conditions.',''],['Tools','Toolkits, @tool functions and MCP servers.','tools=|HackerNewsTools'],['Knowledge & Memory','Knowledge grounds answers in your files; memory keeps per-user facts across sessions.',''],['AgentOS','"FastAPI for agents": serves agents over HTTP/MCP with a control plane.','']],
+ flow:[['run','agent.run() or print_response().'],['build context','Instructions, history, knowledge and memory.'],['model','The model answers or calls tools.'],['tools','Requested tools run.'],['RunOutput','The final answer, streamed or returned.']],
+ loop:'Model ⇄ tools until the model answers. Teams and Workflows wrap this loop; AgentOS serves it.',loopShort:'model ⇄ tools',
+ lang:'Python',quick:'https://docs.agno.com/agents/building-agents',
+ code:`from agno.agent import Agent
+from agno.models.anthropic import Claude
+from agno.tools.hackernews import HackerNewsTools
+agent = Agent(
+    model=Claude(id="claude-sonnet-4-5"),
+    tools=[HackerNewsTools()],
+    instructions="Write a report on the topic. Output only the report.",
+    markdown=True,
+)
+agent.print_response("Trending startups and products.", stream=True)`,
+ pick:'You want agents with memory and knowledge built in, and a ready runtime to serve them as an API.',
+ skip:'You only want a thin library — Agno now positions itself as a platform (SDK + runtime + control plane).',
+ docs:[['Docs','https://docs.agno.com/'],['GitHub','https://github.com/agno-agi/agno'],['AgentOS','https://docs.agno.com/agent-os/introduction']],
+ status:'Phidata → Agno in January 2025 (the old GitHub repo redirects). v2.0 in September 2025, v3.0 in August 2026 with a storage migration.',
+ fix:'I called it "fast, lightweight". Current official pages describe a "self-managing agent platform": an agent SDK plus the AgentOS runtime. They don\'t use "lightweight".',
+ fit:{py:1,multi:2,memory:2,rag:1,durable:1,prov:'any'}},
+{id:'mastra',name:'Mastra',group:'Agent frameworks — TypeScript',
+ tag:'Kepler Software · TypeScript · Apache-2.0 (except ee/) · @mastra/core 1.83.0 (Nov 2026)',
+ pitch:'A <b>TypeScript framework for AI agents and applications</b>: agents, typed tools, step-by-step <b>workflows</b>, several kinds of <b>memory</b>, <b>evals</b> (called scorers) and a local Studio UI.',
+ concepts:[['Agent','id, instructions, model and tools; runs tools until it has an answer.','new Agent|instructions|model:'],['Tools','createTool with an input schema and execute().',''],['Workflows','Explicit steps: createWorkflow / createStep / .then / .commit.',''],['Memory','Message history, working memory, semantic recall, observational memory.',''],['Evals (scorers)','Model-graded, rule-based and statistical tests of agent output.',''],['Mastra + Studio','new Mastra({agents}) registers everything; Studio is the interactive UI.','new Mastra|getAgentById']],
+ flow:[['generate','agent.generate() or .stream().'],['model','Instructions + input → model.'],['tools','Requested tools run; results go back.'],['answer','Final text or a stop condition.'],['scorers','Optionally score the output.']],
+ loop:'Model ⇄ tools until an answer or stop condition. Workflows run explicit steps instead.',loopShort:'model ⇄ tools',
+ lang:'TypeScript',quick:'https://mastra.ai/docs/agents/overview',
+ code:`import { Agent } from '@mastra/core/agent'
+import { Mastra } from '@mastra/core'
+
+const testAgent = new Agent({
+  id: 'test-agent',
+  name: 'Test Agent',
+  instructions: 'You are a helpful assistant.',
+  model: 'openai/gpt-6.1-sol',
+})
+export const mastra = new Mastra({ agents: { testAgent } })
+
+const res = await mastra.getAgentById('test-agent').generate('Help me organize my day')
+console.log(res.text)`,
+ pick:'Your stack is TypeScript and you want the whole kit — agents, workflows, memory and evals — in one framework.',
+ skip:'You need only model calls and streaming in a web app — the Vercel AI SDK is smaller.',
+ docs:[['Docs','https://mastra.ai/docs'],['GitHub','https://github.com/mastra-ai/mastra'],['Evals','https://mastra.ai/docs/evals/overview']],
+ status:'On 1.x. Directories named <code>ee/</code> use a separate enterprise licence.',
+ fit:{ts:1,multi:1,durable:1,memory:2,rag:1,typed:1,prov:'any'}},
+{id:'vercel-ai',name:'Vercel AI SDK',group:'Agent frameworks — TypeScript',
+ tag:'Vercel · TypeScript · Apache-2.0 · ai 7.0.173 (Nov 2026)',
+ pitch:'<b>The TypeScript toolkit for AI applications and agents</b>: one API for text, structured output and tool calls across providers (Core), a <b>ToolLoopAgent</b>, UI hooks such as useChat, and since v7 a uniform way to run existing harnesses (Claude Code, Codex).',
+ concepts:[['Core (generateText / streamText)','One API for text, structured output and tool calls.','generateText'],['Tools','tool({description, inputSchema, execute}).','tool\\(|inputSchema|execute'],['stopWhen','When the multi-step tool loop ends, e.g. isStepCount(5).','stopWhen|isStepCount'],['ToolLoopAgent','A class that handles the tool loop, context and stop conditions.',''],['AI SDK UI','Framework-agnostic hooks like useChat for chat UIs.',''],['Harnesses','HarnessAgent runs established agent harnesses behind one API.','']],
+ flow:[['generateText','Model + tools + prompt.'],['step','One model generation.'],['tool calls','Tools execute; outputs are appended.'],['stopWhen?','Check the stop condition.'],['result','result.text and per-step details.']],
+ loop:'Steps repeat until the model stops requesting tools or stopWhen is met.',loopShort:'next step',
+ lang:'TypeScript',quick:'https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling',
+ code:`import { generateText, tool, isStepCount } from 'ai';
+import { z } from 'zod';
+
+const result = await generateText({
+  model: 'anthropic/claude-sonnet-5.5',
+  tools: { weather: tool({ description: 'Get the weather in a location',
+    inputSchema: z.object({ location: z.string() }),
+    execute: async ({ location }) => ({ location, temperature: 72 }) }) },
+  stopWhen: isStepCount(5),
+  prompt: 'What is the weather in San Francisco?',
+});
+console.log(result.text);`,
+ pick:'A TypeScript web app or Node server that needs streaming, tool calls and chat UI with any provider.',
+ skip:'You copy tutorials written for v5/v6: v7 renamed stepCountIs → isStepCount, onFinish → onEnd, system → instructions, and requires Node 22 and ESM.',
+ docs:[['Docs','https://ai-sdk.dev/docs/introduction'],['GitHub','https://github.com/vercel/ai'],['Agents','https://ai-sdk.dev/docs/agents/overview']],
+ status:'7.x is current; the 6.x line is still patched.',
+ fix:'"Model calls, streaming and tool calls for web apps" undersold it: it also builds agents (ToolLoopAgent, HarnessAgent) and structured output, and runs in plain Node servers too.',
+ fit:{ts:1,typed:1,minimal:1,multi:1,prov:'any'}},
+{id:'smolagents',name:'smolagents',group:'Agent frameworks — specialised',
+ tag:'Hugging Face · Python · Apache-2.0 · v1.26.0 (May 2026)',
+ pitch:'A minimal library — the agent logic is <b>about 1,000 lines</b> — whose flagship <b>CodeAgent writes its actions as Python code</b>, which is then executed (ideally in a sandbox). A classic JSON ToolCallingAgent is included too.',
+ concepts:[['CodeAgent','Writes each action as a Python snippet that gets executed.','CodeAgent'],['ToolCallingAgent','The classic alternative: JSON tool calls.',''],['Tool','@tool function or Tool subclass; also from MCP, LangChain or the Hub.','WebSearchTool|tools='],['Model','Model-agnostic wrappers: InferenceClientModel, LiteLLMModel, OpenAIModel…','InferenceClientModel|model'],['Memory','Task and step logs, fed back to the model each step.',''],['Managed agents','Agents handed to a manager agent for hierarchies.','']],
+ flow:[['run','The task goes into memory.'],['think','The model writes Python code as its action.'],['execute','The code runs (local executor or a sandbox).'],['observe','Logs and outputs go back into memory.'],['final_answer','Calling final_answer() ends the run.']],
+ loop:'ReAct steps repeat until final_answer or max steps.',loopShort:'ReAct step',
+ lang:'Python',quick:'https://github.com/huggingface/smolagents#quick-demo',
+ code:`# pip install "smolagents[toolkit]"
+from smolagents import CodeAgent, WebSearchTool, InferenceClientModel
+model = InferenceClientModel()
+agent = CodeAgent(tools=[WebSearchTool()], model=model, stream_outputs=True)
+agent.run("How many seconds would it take for a leopard at full speed to run through Pont des Arts?")`,
+ pick:'You want to read the whole framework in an afternoon, or your tasks benefit from the agent writing code (loops, maths, chaining tools).',
+ skip:'You can\'t sandbox execution — the README warns the local executor is not a security sandbox.',
+ docs:[['Docs','https://huggingface.co/docs/smolagents/index'],['GitHub','https://github.com/huggingface/smolagents'],['Guided tour','https://huggingface.co/docs/smolagents/guided_tour']],
+ status:'No release since 1.26.0 (2026-05-29), though commits continue.',
+ fit:{py:1,minimal:2,code:1,multi:1,prov:'any'}},
+{id:'atomic-agents',name:'Atomic Agents',group:'Agent frameworks — specialised',
+ tag:'Eigenwise · Python 3.12+ · MIT · v2.16.0 (Nov 2026)',
+ pitch:'A lightweight, modular framework where <b>every agent and tool has typed Pydantic input and output schemas</b>. Built on Instructor; pipelines are plain Python that pass one component\'s output schema into the next one\'s input.',
+ concepts:[['AtomicAgent + AgentConfig','The agent, typed by its schemas: AtomicAgent[In, Out].','AtomicAgent|AgentConfig'],['Input/Output schemas','Pydantic schemas that validate what goes in and out.','Schema'],['SystemPromptGenerator','Builds the system prompt from background, steps and output instructions.',''],['ChatHistory','The agent\'s conversation memory.','ChatHistory'],['Context providers','Inject dynamic context into the system prompt at run time.',''],['BaseTool','A tool with its own typed schemas.','']],
+ flow:[['run(input)','A validated input schema.'],['prompt','System prompt + context providers + history.'],['LLM via Instructor','The model is forced into the output schema.'],['validate','A typed output object comes back.'],['chain','Feed it into the next agent or tool\'s input.']],
+ lang:'Python',quick:'https://eigenwise.github.io/atomic-agents/llms-docs.txt',
+ code:`import instructor
+from openai import OpenAI
+from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from atomic_agents.context import ChatHistory
+client = instructor.from_openai(OpenAI())
+agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+    config=AgentConfig(client=client, model="gpt-5.6-terra", history=ChatHistory())
+)
+response = agent.run(BasicChatInputSchema(chat_message="Tell me about atomic agents framework"))
+print(response.chat_message)`,
+ pick:'You want small, predictable components with explicit typed contracts, wired together in your own code.',
+ skip:'You want autonomous multi-step tool loops out of the box — orchestration is up to you.',
+ docs:[['Docs','https://eigenwise.github.io/atomic-agents/'],['GitHub','https://github.com/Eigenwise/atomic-agents']],
+ status:'v2.0 (July 2025) renamed BaseAgent → AtomicAgent and flattened imports. The project moved from BrainBlend-AI to Eigenwise; old docs URLs return 404.',
+ fit:{py:1,typed:2,minimal:1,prov:'any'}},
+{id:'letta',name:'Letta',group:'Agent frameworks — specialised',
+ tag:'Letta (formerly MemGPT) · TypeScript Agent SDK · Apache-2.0 · 0.8.90 (Nov 2026)',
+ pitch:'<b>Stateful agents</b> with an identity and <b>long-term memory that persists across conversations, models and machines</b>. Memory now lives in <b>MemFS</b>, a git-backed set of Markdown files the agent reads and edits itself.',
+ concepts:[['Stateful agent','A persistent identity with its own memory, model, tools and history.','createAgent'],['MemFS','Long-term memory in a git repo, checked out as Markdown files.',''],['Memory blocks','Labelled memories (persona, human); root files load into every prompt.','persona'],['Conversation','A thread on an agent; many per agent, sharing its memory.',''],['Session','The live connection used to send and stream.','createSession|session\\.'],['Dreaming','Background reflection that improves the agent\'s memory.','']],
+ flow:[['createAgent','Once: identity + memory.'],['session','Open or resume a session.'],['send','Your message.'],['turn','Root memory files are in the prompt; tools and memory edits happen.'],['stream','Reasoning, messages and tool results stream back.']],
+ loop:'Every later session starts from the memory the agent built up.',loopShort:'memory carries over',
+ lang:'TypeScript',quick:'https://docs.letta.com/agent-sdk/quickstart',
+ code:`import { LettaAgentClient } from "@letta-ai/letta-agent-sdk";
+const client = new LettaAgentClient({ backend: "cloud", apiKey: process.env.LETTA_API_KEY });
+const agentId = await client.createAgent({
+  persona: "You are Nora, a research analyst who tracks our competitors.",
+});
+await using session = client.createSession(agentId);
+await session.send("What changed since last week?");
+for await (const message of session.stream()) {
+  if (message.type === "assistant") process.stdout.write(message.content);
+}`,
+ pick:'The agent must remember users and past work over weeks, and you want memory it manages itself.',
+ skip:'You need a Python SDK: the Agent SDK is TypeScript-only now; Python apps talk to the App Server protocol directly.',
+ docs:[['Docs','https://docs.letta.com'],['GitHub','https://github.com/letta-ai/letta-code'],['MemFS','https://docs.letta.com/concepts/memfs']],
+ status:'Re-platformed in 2025–2026: source moved to <code>letta-code</code>, the V1 Python API server was retired to an archive branch, and the PyPI package <code>letta</code> now installs the Letta Code CLI.',
+ fit:{ts:1,memory:2,prov:'any'}},
+{id:'openhands',name:'OpenHands (Software Agent SDK)',group:'Agent frameworks — specialised',
+ tag:'OpenHands · Python SDK · MIT · openhands-sdk 1.62.0 (Nov 2026)',
+ pitch:'An open-source <b>SDK and self-hosted platform for software-engineering agents</b>. The SDK gives you an agent with terminal and file-editor tools working in a local, Docker or remote <b>workspace</b>.',
+ concepts:[['Agent','Runs the reasoning–action loop.','Agent\\('],['Conversation','Holds state and is the entry point: send_message, run.','Conversation|send_message|\\.run'],['LLM','Provider-agnostic model interface with retries and telemetry.','LLM\\('],['Tool system','Typed Action / Observation / Executor classes, plus MCP.','TerminalTool|FileEditorTool'],['Workspace','Where tools run: local, Docker or remote.','workspace='],['Events','Typed events for actions, observations and messages.','']],
+ flow:[['send_message','The task goes into the Conversation.'],['LLM','Picks the next action.'],['tool in workspace','E.g. run a shell command or edit a file.'],['observation','The result goes back to the agent.'],['done','The LLM signals completion.']],
+ loop:'Action → observation repeats until the LLM signals it is done.',loopShort:'action → observation',
+ lang:'Python',quick:'https://docs.openhands.dev/sdk/getting-started.md',
+ code:`import os
+from openhands.sdk import LLM, Agent, Conversation, Tool
+from openhands.tools.terminal import TerminalTool
+from openhands.tools.file_editor import FileEditorTool
+
+llm = LLM(model="anthropic/claude-sonnet-4-5-20250929", api_key=os.getenv("LLM_API_KEY"))
+agent = Agent(llm=llm, tools=[Tool(name=TerminalTool.name), Tool(name=FileEditorTool.name)])
+
+conversation = Conversation(agent=agent, workspace=os.getcwd())
+conversation.send_message("Write 3 facts about the current project into FACTS.txt.")
+conversation.run()`,
+ pick:'You are building a coding agent and want sandboxed workspaces (Docker or remote) with any model provider.',
+ skip:'Your agent never touches code or a shell — a general framework is simpler.',
+ docs:[['SDK docs','https://docs.openhands.dev/sdk'],['SDK GitHub','https://github.com/OpenHands/software-agent-sdk'],['Agent Canvas','https://github.com/OpenHands/OpenHands']],
+ status:'The project has split: the SDK lives in <code>software-agent-sdk</code>; the main repo is now <b>Agent Canvas</b>, a self-hosted control centre that also runs Claude Code, Codex, Gemini and others. The old OpenHands CLI is no longer maintained.',
+ fit:{py:1,code:2,prov:'any'}},
+{id:'llamaindex',name:'LlamaIndex',group:'RAG, pipelines & prompt optimisation',
+ tag:'LlamaIndex · Python · MIT · v0.14.26 (Nov 2026)',
+ pitch:'A <b>toolkit for agents and RAG over your own data</b>: data connectors, indexes and query engines, agents that can use a query engine as a tool, and event-driven <b>workflows</b>. The company now centres on document parsing (LlamaParse).',
+ concepts:[['Agents','LLM assistants that use tools; a RAG query engine can be one of them.','FunctionAgent'],['Workflows','Event-driven multi-step processes with branching, retries and human review.',''],['Data connectors','Load APIs, databases and PDFs into Documents.',''],['Indexes & vector stores','Structure data for retrieval, e.g. VectorStoreIndex.',''],['Query & chat engines','Answer questions over an index.',''],['Tools','Plain functions the agent can call.','def multiply|tools=']],
+ flow:[['load','Documents from your sources.'],['index','Chunk, embed and store them.'],['agent.run','The LLM picks a tool, e.g. the query engine.'],['retrieve','Relevant chunks come back.'],['answer','The LLM writes the answer from them.']],
+ loop:'The agent runs as an async workflow: tool calls repeat until it can answer.',loopShort:'until answered',
+ lang:'Python',quick:'https://developers.llamaindex.ai/python/framework/getting_started/starter_example/',
+ code:`import asyncio
+from llama_index.core.agent.workflow import FunctionAgent
+from llama_index.llms.openai import OpenAI
+
+def multiply(a: float, b: float) -> float:
+    """Multiply two numbers."""
+    return a * b
+
+agent = FunctionAgent(tools=[multiply], llm=OpenAI(model="gpt-4o-mini"))
+
+async def main():
+    print(await agent.run("What is 1234 * 4567?"))
+asyncio.run(main())`,
+ pick:'Your problem is "answer from my documents": many loaders, index types and parsing (LlamaParse) for messy PDFs.',
+ skip:'You need TypeScript — LlamaIndexTS is archived.',
+ docs:[['Docs','https://developers.llamaindex.ai/python/framework/'],['GitHub','https://github.com/run-llama/llama_index'],['Workflows','https://developers.llamaindex.ai/python/llamaagents/workflows/']],
+ status:'Docs moved to developers.llamaindex.ai. Workflows are a separate package (llama-index-workflows 2.x). Still 0.14.x.',
+ fix:'"Strongest for RAG" was my comparison, not an official claim. Official framing: a toolkit for RAG and agents over your data, from the makers of LlamaParse.',
+ fit:{py:1,rag:2,multi:1,durable:1,prov:'any'}},
+{id:'haystack',name:'Haystack',group:'RAG, pipelines & prompt optimisation',
+ tag:'deepset · Python · Apache-2.0 · v3.5.0 (Nov 2026)',
+ pitch:'Build production LLM apps from <b>components</b> wired into <b>pipelines</b> or used by <b>agents</b>. RAG and search are the classic use; 3.0 (July 2026) made agents a headline feature.',
+ concepts:[['Component','A building block with a run() method; its parameters are inputs, its return value outputs.','ComponentTool|OpenAIChatGenerator'],['Pipeline','A graph you wire yourself with add_component and connect. Predictable by design.',''],['Document Store','Holds your documents; retrievers query it. Not a pipeline component itself.',''],['Agent','A chat generator plus tools and a system prompt, with hooks; can sit inside a pipeline.','Agent\\('],['Tools','Functions or components (ComponentTool) the agent may call.','tools=|ComponentTool']],
+ flow:[['run','Inputs go to the first components.'],['retrieve','A retriever fetches documents from the store.'],['prompt builder','Builds the prompt from the question and documents.'],['chat generator','The model writes the answer.'],['output','Each component\'s outputs flow along its connections.']],
+ loop:'A pipeline runs in graph order. An Agent instead loops: chat generator → tool calls → results, until no more tools are called.',loopShort:'(agent) until no tool calls',
+ lang:'Python',quick:'https://docs.haystack.deepset.ai/docs/get-started',
+ code:`from haystack.components.agents import Agent
+from haystack.components.generators.chat import OpenAIChatGenerator
+from haystack.dataclasses import ChatMessage
+from haystack.tools import ComponentTool
+from haystack_integrations.components.websearch.serperdev import SerperDevWebSearch
+agent = Agent(
+    chat_generator=OpenAIChatGenerator(model="gpt-4o-mini"),
+    tools=[ComponentTool(component=SerperDevWebSearch())],
+    system_prompt="You are a helpful assistant that can search the web for information.",
+)
+result = agent.run(messages=[ChatMessage.from_user("What is Haystack AI?")])
+print(result["last_message"].text)`,
+ pick:'Search or RAG in production, where you want explicit, inspectable pipelines and lots of document-store integrations.',
+ skip:'You copy 2.x tutorials: 3.0 removed ToolInvoker and the legacy generators and moved 30 components to separate packages.',
+ docs:[['Docs','https://docs.haystack.deepset.ai/docs/intro'],['GitHub','https://github.com/deepset-ai/haystack'],['3.0 migration','https://docs.haystack.deepset.ai/docs/migration']],
+ status:'3.0.0 on 2026-07-20: agent hooks, human-in-the-loop as a confirmation hook, one Pipeline class for sync/async/streaming. The example\'s web-search component now lives in <code>serperdev-haystack</code>.',
+ fix:'"Production RAG and search pipelines" is too narrow: since 3.0 Haystack positions itself for production agents as well.',
+ fit:{py:1,rag:2,multi:1,typed:0,prov:'any'}},
+{id:'dspy',name:'DSPy',group:'RAG, pipelines & prompt optimisation',
+ tag:'Stanford NLP · Python · MIT · v3.5.0 (Nov 2026)',
+ pitch:'<b>"Programming — rather than prompting — language models."</b> You declare each step as a typed <b>signature</b> and compose <b>modules</b>; an optional <b>optimizer</b> then tunes the prompts (and even weights) against your metric and examples.',
+ concepts:[['Signature','A task as typed input and output fields, instead of a hand-written prompt.','Signature|InputField|OutputField'],['Module','How a signature runs: Predict, ChainOfThought, ReAct…; modules compose.','ChainOfThought'],['LM','dspy.LM("provider/model"), set with dspy.configure.','dspy.LM|configure'],['Adapter','Turns a signature into a prompt and parses the reply (XMLAdapter by default in 3.5).',''],['Optimizer','Given a metric and examples, compile() tunes instructions, demos or weights (GEPA, MIPROv2…).','optimizer|GEPA|compile']],
+ flow:[['call module','extract(email=…)'],['adapter','Formats the signature into an LM request.'],['LM','The model replies.'],['parse','The adapter turns the reply into typed output fields.'],['(optimise)','Optional: an optimizer runs the program on examples and rewrites its prompts.']],
+ loop:'Optimisation is a separate, opt-in step: compile against a metric, save the program, reload it.',loopShort:'compile → save → reuse',
+ lang:'Python',quick:'https://dspy.ai/',
+ code:`import dspy
+dspy.configure(lm=dspy.LM("openai/gpt-5.4-nano"))
+class ExtractEvent(dspy.Signature):
+    """Extract event details from an email."""
+    email: str = dspy.InputField()
+    event_name: str = dspy.OutputField()
+    date: str = dspy.OutputField()
+extract = dspy.ChainOfThought(ExtractEvent)
+print(extract(email="Team offsite on March 3 in Lisbon"))
+# optimizer = dspy.GEPA(metric=accuracy, auto="medium")
+# optimized = optimizer.compile(extract, trainset=labeled_emails)`,
+ pick:'You have a metric and labelled examples, and prompt-tweaking by hand has stopped scaling.',
+ skip:'You have no way to measure quality yet — the optimizers need a metric to work.',
+ docs:[['Docs','https://dspy.ai/'],['GitHub','https://github.com/stanfordnlp/dspy'],['Optimizers','https://dspy.ai/learn/optimization/optimizers/']],
+ status:'3.5.0 (2026-11-10) replaced LiteLLM with bundled lm15 engines, made XMLAdapter the default and reworked ReAct; the upgrade guide says to re-evaluate and recompile optimized programs.',
+ fix:'"It optimizes the prompts for you" overstated it: optimisation is opt-in. You supply a metric and training examples and call compile(); it can tune weights too.',
+ fit:{py:1,optimize:2,typed:2,rag:1,prov:'any'}},
+{id:'no-framework',name:'No framework: your own loop',group:'No framework',
+ tag:'any language · shown with the Anthropic Python SDK',
+ pitch:'Several 2026 guides argue the framework matters less than <b>evaluation, observability and tool design</b>. The core agent loop is about ten lines over a model provider\'s tool-use API, so many teams write it themselves and keep full control.',
+ concepts:[['Request','model, max_tokens, tools and the running messages list, sent every turn.','messages.create'],['Tool definition','name, description and a JSON Schema for input; strict: true enforces the schema.','tools='],['tool_use block','The model asks for a tool: {id, name, input}, with stop_reason "tool_use".','tool_use'],['tool_result block','Your answer: {tool_use_id, content}, sent back in a user message.','tool_result'],['stop_reason','Continue while "tool_use"; anything else (usually "end_turn") ends the loop.','stop_reason']],
+ flow:[['send','messages + tools → messages.create'],['check','stop_reason == "tool_use"?'],['run tools','Execute each tool_use block yourself.'],['send results','Append tool_result blocks as a user message.'],['done','Any other stop_reason: print the text.']],
+ loop:'Repeat while stop_reason is "tool_use". Server tools (e.g. web search) loop on Anthropic\'s side instead; "pause_turn" means re-send to continue.',loopShort:'while tool_use',
+ lang:'Python',quick:'https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview',
+ code:`import anthropic
+client = anthropic.Anthropic()
+messages = [{"role": "user", "content": "What's the weather in San Francisco?"}]
+while True:  # tools = [...] as in docs; run_tool() is your dispatcher
+    resp = client.messages.create(model="claude-opus-5-5", max_tokens=1024, tools=tools, messages=messages)
+    messages.append({"role": "assistant", "content": resp.content})
+    if resp.stop_reason != "tool_use":
+        break
+    results = [{"type": "tool_result", "tool_use_id": b.id, "content": run_tool(b.name, b.input)}
+               for b in resp.content if b.type == "tool_use"]
+    messages.append({"role": "user", "content": results})
+print(next(b.text for b in resp.content if b.type == "text"))`,
+ pick:'One agent, a handful of tools, and you want to see and own every line — plus your own evals and tracing.',
+ skip:'You need persistence, human approval steps or many agents — you would end up rebuilding a framework. The SDK\'s built-in tool runner is a middle ground.',
+ docs:[['Tool use overview','https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview'],['Handle tool calls','https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls'],['Tutorial','https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent']],
+ fit:{py:1,ts:1,minimal:2,typed:1,prov:'any'}},
+];
+/*FW-DATA-END*/
+function fwSection(f){
+  const lines=f.code.split('\n');
+  return `<section id="fw-${f.id}" data-title="${esc(f.name)}" data-group="${esc(f.group)}">
+  <h2>${esc(f.name)} <span class="tag">${esc(f.tag)}</span></h2>
+  <p class="sub">${f.pitch}</p>
+  <div class="meta">Official sources: ${f.docs.map(([l,u])=>`<a href="${u}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' · ')} · facts checked against them on ${CHECKED}</div>
+  <h3 style="margin:14px 0 2px;font-size:15px">Building blocks <span class="meta">— click one to find it in the code</span></h3>
+  <div class="concepts">${f.concepts.map(([n,d,kw],k)=>`<div class="concept" data-k="${k}" data-kw="${esc(kw||'')}" data-tip="${esc(n+': '+d+(kw?' — click to highlight it in the code below.':''))}"><b>${esc(n)}</b><small>${esc(d)}</small></div>`).join('')}</div>
+  <h3 style="margin:14px 0 2px;font-size:15px">How one run flows</h3>
+  <div class="row" style="margin:4px 0"><button class="fwplay">▶ Play a run</button><span class="meta fwnote">${esc(f.flowNote||'')}</span></div>
+  <div class="flow">${f.flow.map(([s,x],k)=>(k?'<span class="ar">→</span>':'')+`<span class="st" data-k="${k}" data-x="${esc(x)}" data-tip="${esc(s+': '+x)}">${esc(s)}</span>`).join('')}${f.loop?'<span class="ar" data-tip="'+esc(f.loop)+'">↺ '+esc(f.loopShort||'repeat')+'</span>':''}</div>
+  <div class="codehead"><span>Minimal example (${esc(f.lang)}) — adapted from the <a href="${f.quick}" target="_blank" rel="noopener" style="color:var(--acc)">official quickstart</a></span><button class="fwcopy">Copy</button></div>
+  <pre class="code">${lines.map(l=>`<span class="ln">${esc(l)||' '}</span>`).join('\n')}</pre>
+  <div class="two" style="margin-top:12px"><div class="pick"><b>Pick it when</b><br>${f.pick}</div><div class="skip"><b>Think twice when</b><br>${f.skip}</div></div>
+  ${f.status?`<div class="note">${f.status}</div>`:''}
+  ${f.fix?`<div class="fix"><b>Correction to the earlier summary:</b> ${f.fix}</div>`:''}
+</section>`}
+function wireFw(sec){
+  const lines=[...sec.querySelectorAll('pre .ln')];
+  sec.querySelectorAll('.concept').forEach(c=>c.onclick=()=>{const on=!c.classList.contains('hot');sec.querySelectorAll('.concept').forEach(x=>x.classList.remove('hot'));lines.forEach(l=>l.style.background='');
+    if(!on||!c.dataset.kw)return;c.classList.add('hot');const re=new RegExp(c.dataset.kw);lines.forEach(l=>{if(re.test(l.textContent))l.style.background='rgba(var(--heat),.18)'})});
+  const steps=[...sec.querySelectorAll('.flow .st')],note=sec.querySelector('.fwnote'),btn=sec.querySelector('.fwplay');let t=null;
+  btn.onclick=()=>{if(t){clearInterval(t);t=null}let k=0;const tick=()=>{steps.forEach((s,i)=>s.classList.toggle('hot',i===k));if(k<steps.length){note.textContent=`Step ${k+1}/${steps.length} — ${steps[k].textContent}: ${steps[k].dataset.x}`;k++}else{clearInterval(t);t=null;steps.forEach(s=>s.classList.remove('hot'));note.textContent='Run finished. Press again to replay.'}};tick();t=setInterval(tick,1600)};
+  sec.querySelector('.fwcopy').onclick=e=>{const txt=lines.map(l=>l.textContent).join('\n');(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{e.target.textContent='Copied'},()=>{e.target.textContent='Select & copy manually'});setTimeout(()=>e.target.textContent='Copy',1500)}}
+const NEEDS=[
+['multi','Several agents share state or hand work to each other','Multi-agent: two or more specialised agents that pass work or share state.','multi-agent'],
+['durable','Long-running workflow: survives restarts, pauses for human approval','Durable execution: checkpoint state so a run can pause (e.g. for a human) and resume after a crash or deploy.','durable runs'],
+['typed','Typed, validated output is the main need','Structured output: the model must return data matching a schema, validated before your code sees it.','typed output'],
+['rag','Mostly answering questions over my own documents','Retrieval-augmented generation: index your documents, retrieve relevant chunks, answer from them.','RAG'],
+['code','The agent works in a code repo (edits files, runs commands)','Coding agent: reads and edits files, runs shell commands and tests in a workspace.','coding agent'],
+['memory','Agent must remember users across sessions','Long-term memory: facts about users or past sessions persist and are recalled later.','long-term memory'],
+['optimize','Tune prompts automatically against a metric','Prompt optimisation: the framework searches for better instructions or few-shot examples using your metric and examples.','prompt optimisation'],
+['minimal','Fewest dependencies — I want to see every line of the loop','Minimal: thin layer or none at all; you own the agent loop.','minimal']];
+function chooserSection(){return `<section id="choose" data-title="Which one should I pick?" data-group="Agent frameworks — choosing">
+  <h2>Which one should I pick? <span class="tag">rule of thumb, not a benchmark</span></h2>
+  <p class="sub">Tick what your project needs. Each framework gets points from a hand-written fit table based on what its official docs say it is for. The list re-ranks as you click.</p>
+  <div class="row">
+    <label data-tip="Filter by the language your project uses. Frameworks with no first-class SDK in that language are dropped.">Language <select id="cLang"><option value="any">Any</option><option value="py" selected>Python</option><option value="ts">TypeScript</option></select></label>
+    <label data-tip="Give a small bonus to frameworks built by, or closely tied to, this model provider. 'Any' means you want to switch models freely.">Main model provider <select id="cProv"><option value="any">Any / switching</option><option value="openai">OpenAI</option><option value="claude">Anthropic Claude</option><option value="gemini">Google Gemini</option></select></label>
+    <button id="cClear" data-tip="Untick every need and reset the filters.">Clear</button>
+  </div>
+  <div style="columns:2 280px;margin:6px 0 10px">${NEEDS.map(([k,l,t])=>`<label style="margin:4px 0" data-tip="${esc(t)}"><input type="checkbox" class="cNeed" value="${k}"> ${esc(l)}</label>`).join('')}</div>
+  <div id="cOut" data-tip="Top matches. The number is the fit score; the reasons list which of your ticks it matched. Click a name to open its slide."></div>
+  <div class="note">Fit scores are a judgement call written for this page (0 = not its focus, 1 = supported, 2 = what it is built for). Open the slides and the official docs before deciding.</div>
+</section>`}
+function drawChoose(){const lang=$('#cLang').value,prov=$('#cProv').value,need=$$('.cNeed:checked').map(c=>c.value);
+  const res=FW.filter(f=>f.fit&&(lang==='any'||f.fit[lang])).map(f=>{let s=0,why=[];need.forEach(n=>{const v=f.fit[n]||0;s+=v;if(v)why.push(NEEDS.find(x=>x[0]===n)[3]+(v===2?' ★':''))});
+    if(prov!=='any'&&f.fit.prov===prov){s+=1.5;why.push('built for '+$('#cProv').selectedOptions[0].text)}if(prov!=='any'&&f.fit.prov&&f.fit.prov!=='any'&&f.fit.prov!==prov)s-=1;return {f,s,why}}).sort((a,b)=>b.s-a.s||a.f.name.localeCompare(b.f.name));
+  $('#cOut').innerHTML=need.length||prov!=='any'?res.slice(0,6).map((r,i)=>`<div class="rank"><b class="n">${i+1}</b><span><a href="#fw-${r.f.id}" style="color:var(--acc);font-weight:600">${esc(r.f.name)}</a> <span class="meta">${r.s.toFixed(1)}</span></span><span class="meta">${r.why.length?esc(r.why.join(' · ')):'no direct match'}</span></div>`).join(''):'<p class="meta">Tick at least one need to see a ranking.</p>'}
+$('main').insertAdjacentHTML('beforeend',FW.map(fwSection).join('')+(FW.length?chooserSection():''));
+$$('main section[id^="fw-"]').forEach(wireFw);
+if(FW.length){$$('#choose input,#choose select').forEach(e=>e.onchange=drawChoose);
+$('#cClear').onclick=()=>{$$('.cNeed').forEach(c=>c.checked=false);$('#cLang').value='any';$('#cProv').value='any';drawChoose()};drawChoose();}
+
+/* ================= glossary ================= */
+const GLOSS=[
+[/\btokens?\b/i,'Token','The unit a model reads and writes: a word, part of a word, a space or a punctuation mark. Text is split into tokens before the model sees it.','"unbelievable" might become "un" + "believ" + "able" — 3 tokens.\nRule of thumb for English: words ≈ tokens × 0.75, so 1,000 tokens ≈ 750 words and a 200K-token context ≈ 150K words.'],
+[/\b(probability )?distributions?\b/i,'Probability distribution','A list of every possible outcome with its probability; all probabilities are between 0 and 1 and add up to 1.','fair die: each face 1/6 ≈ 0.167, and 6 × 1/6 = 1.\nnext token: mat 0.566, floor 0.139, sofa 0.114, … (sum = 1).'],
+[/\b(re)?normalis(e|es|ed|ing)\b/i,'Normalise','Divide every number by their total so they add up to 1 and can be read as probabilities.','counts [2, 6] → total 8 → [2/8, 6/8] = [0.25, 0.75].\nrenormalise after top-k: [0.5, 0.3] → total 0.8 → [0.625, 0.375].'],
+[/\bodds\b/i,'Odds','How much more likely one outcome is than another: a ratio of probabilities.','p = 0.8 for yes → odds 0.8 / 0.2 = 4, "4 to 1".\nmat vs floor: 0.566 / 0.139 ≈ 4.07 — mat is about 4× as likely.'],
+[/\bargmax\b/i,'Argmax','The position of the largest value — not the value itself.','argmax([0.2, 0.7, 0.1]) = 2 (the second item); max = 0.7.'],
+[/\brandom(ness|ly)?\b/i,'Randomness','Outcomes decided by chance according to a probability distribution, so repeating the same step can give different results.','flip a fair coin 10 times: you expect 5 heads, but 3 or 7 happen often. Sampling a token is the same kind of draw.'],
+[/\baccuracy\b/i,'Accuracy','Share of predictions that are correct: correct ÷ total.','150 of 160 points classified right → 150 / 160 = 0.9375 ≈ 94%.'],
+[/\b(arithmetic )?mean\b|\baverages?\b/i,'Mean (average)','Add the values and divide by how many there are.','[2, 4, 9] → (2 + 4 + 9) / 3 = 15 / 3 = 5.\nGeometric mean multiplies instead: √(2 × 8) = 4, vs arithmetic mean 5.'],
+[/\bcross-entropy\b/i,'Cross-entropy','The standard training loss for classification: −log of the probability the model gave to the correct answer, averaged over examples.','right answer got p = 0.9 → −log 0.9 = 0.105\ngot p = 0.1 → −log 0.1 = 2.303 (much worse)\naverage over two examples: (0.105 + 2.303) / 2 = 1.204'],
+[/\blog-probabilit(y|ies)\b/i,'Log-probability','The natural logarithm of a probability. Always ≤ 0; multiplying probabilities becomes adding logs, which avoids tiny numbers.','log 0.5 = −0.693, log 0.25 = −1.386\n0.5 × 0.5 = 0.25 ↔ −0.693 + (−0.693) = −1.386'],
+[/\bdeterministic\b/i,'Deterministic','Same input → same output, every time. No randomness involved (or the random generator always starts from the same seed).','greedy decoding is deterministic; sampling at temperature 1 is not.'],
+[/\bdot product\b/i,'Dot product','Multiply two vectors position by position and add the results. Large when they point the same way.','[1, 2, 3] · [4, 5, 6] = 1·4 + 2·5 + 3·6 = 4 + 10 + 18 = 32.'],
+[/\bvectors?\b/i,'Vector','An ordered list of numbers; each number is one dimension.','[0.2, −1.3, 0.7] is a 3-dimensional vector. Real embeddings have hundreds to thousands of dimensions.'],
+[/\buniform\b|\bevenly\b|\beven spread\b/i,'Uniform (even) distribution','Every outcome equally likely: each gets 1 ÷ (number of outcomes).','8 experts evenly loaded → 1/8 = 12.5% of tokens each; 64 tokens × top-2 → 16 per expert.',['stats','tokens','attn-goal','attention','variants','moe','inference','playground','features','atlas']],
+[/\bentropy\b/i,'Entropy','How spread out (uncertain) a distribution is: −Σ p · log p. 0 when one outcome is certain; largest when all are equal.','[1, 0, 0] → 0\n[0.665, 0.245, 0.090] → 0.832\n[1/3, 1/3, 1/3] → log 3 = 1.099 (maximum for 3 outcomes)'],
+[/\bvocabulary\b/i,'Vocabulary','The fixed list of every token a model knows, typically 30,000–250,000 entries. Each step the model scores all of them.','GPT-2 has 50,257 tokens in its vocabulary.'],
+[/\blogits?\b/i,'Logit','The raw score the model gives each token before turning scores into probabilities. Any real number; higher means more likely.','After "The cat sat on the": mat = 5.0, floor = 3.6.\nDifference 5.0 − 3.6 = 1.4, so after softmax mat is e^1.4 ≈ 4.06× as likely as floor.\nCheck on slide 1: 56.6% / 13.9% ≈ 4.07.'],
+[/\bsoftmax\b/i,'Softmax','Turns a list of scores into probabilities that are all positive and add up to 1: exponentiate each score, then divide by the total.','scores [2, 1, 0]\n1) exponentiate: e² = 7.389, e¹ = 2.718, e⁰ = 1\n2) add them up: 7.389 + 2.718 + 1 = 11.107\n3) divide each by the total: 7.389 / 11.107 = 0.665, 2.718 / 11.107 = 0.245, 1 / 11.107 = 0.090\n→ probabilities [0.665, 0.245, 0.090], which sum to 1.\nFormula: softmax(xᵢ) = eˣⁱ / Σⱼ eˣʲ\n\nWhy exp?\n• Always positive: dividing raw scores by their sum breaks on negatives and gives a 0 logit zero chance ([2,1,0] → [0.67, 0.33, 0]).\n• Only differences matter: [12,11,10] gives the same result as [2,1,0], because a shared constant cancels. Each +1 in a logit multiplies the odds by e ≈ 2.718.\n• Logits are log-probabilities, and exp undoes the log. Training stays simple too: the gradient of −log softmax is (predicted − target).\n• A \"soft\" max: the biggest score gets most of the probability, not all of it.\nAveraging logits from two models = a geometric mean of their probabilities: √(0.8·0.5), √(0.2·0.5) → [0.667, 0.333].'],
+[/\btemperature\b/i,'Temperature','A dial on randomness: every logit is divided by it before softmax. Below 1 makes the top choice dominate; above 1 spreads probability out.','logits [2, 1, 0]\nT = 0.5: divide → [4, 2, 0]; e⁴ = 54.598, e² = 7.389, e⁰ = 1; sum 62.987 → [0.867, 0.117, 0.016] (sharper)\nT = 1: → [0.665, 0.245, 0.090]\nT = 2: divide → [1, 0.5, 0]; e¹ = 2.718, e^0.5 = 1.649, e⁰ = 1; sum 5.367 → [0.506, 0.307, 0.186] (flatter)'],
+[/\btop-k\b/i,'Top-k','Sampling restriction: keep only the k most likely tokens, drop the rest, renormalise. k = 1 is greedy decoding.','probabilities [0.5, 0.3, 0.2], k = 2\n1) keep the top 2: [0.5, 0.3], drop 0.2\n2) their sum: 0.5 + 0.3 = 0.8\n3) renormalise: 0.5 / 0.8 = 0.625, 0.3 / 0.8 = 0.375\n→ [0.625, 0.375, 0]'],
+[/\bgreedy\b/i,'Greedy decoding','Always pick the single most likely next token. Deterministic, but can be repetitive.','probabilities [0.665, 0.245, 0.090] → argmax = token 1, every time. Same prompt → same output.'],
+[/\bsampl(e|ed|es|ing)\b/i,'Sampling','Picking the next token at random according to its probability, so likely tokens win often but not always.','probabilities [0.665, 0.245, 0.090] → stack them on a 0–1 line:\ntoken 1: 0 – 0.665, token 2: 0.665 – 0.910, token 3: 0.910 – 1\ndraw a random number r = 0.72 → it falls in 0.665 – 0.910 → token 2.\nOver 100 draws: ≈ 67, 24 and 9 times.'],
+[/\bprobabilit(y|ies)\b/i,'Probability','How likely an outcome is, from 0 (never) to 1 (always). Over all tokens they add up to 1.','[0.665, 0.245, 0.090]: each between 0 and 1, and 0.665 + 0.245 + 0.090 = 1.'],
+[/\bself-attention\b/i,'Self-attention','Each token looks at the other tokens in the same text and pulls in information from the relevant ones. The core operation of a transformer.','2 tokens, head dim d = 4. Query of token 2: q = [1, 0, 1, 0]\nkeys: k₁ = [1, 0, 1, 0], k₂ = [0, 1, 0, 1]\n1) dot products: q·k₁ = 1+0+1+0 = 2, q·k₂ = 0\n2) scale by √d = 2: [1, 0]\n3) softmax: [0.731, 0.269]\n4) output = 0.731·v₁ + 0.269·v₂; with v₁ = [1, 0], v₂ = [0, 1] → [0.731, 0.269]'],
+[/\bmulti-head attention\b|\bMHA\b/,'Multi-head attention (MHA)','Run several attention "heads" side by side, each with its own Q, K and V, and combine their outputs. Each head can learn a different pattern.','32 heads, each with its own 128-dim Q, K and V. Their 32 outputs are concatenated: 32 × 128 = 4,096 numbers, then mixed by one output matrix.'],
+[/\battention\b/i,'Attention','A mechanism that lets each token weigh every other (earlier) token by relevance and take a weighted mix of their information.','weights = softmax(q·k / √d), output = Σ weight × value.\nScores [2, 0] for two tokens, d = 4: [2, 0] / 2 = [1, 0] → softmax → [0.731, 0.269] → 73% of the output comes from token 1.'],
+[/\bquery\b/i,'Query (Q)','A vector each token produces meaning "what am I looking for?". It is compared with every key to get attention weights.','q = [1, 0, 1, 0] against k = [1, 0, 1, 0]: q·k = 1·1 + 0·0 + 1·1 + 0·0 = 2 (similar → high score)\nagainst k = [0, 1, 0, 1]: q·k = 0 (unrelated → low score).',['attn-goal','attention','variants','inference']],
+[/\bkeys?\b/i,'Key (K)','A vector each token produces meaning "what do I contain?". Queries are matched against keys (dot product) to score relevance.','k = [1, 0, 1, 0] scores 2 against the query [1, 0, 1, 0] and 0 against [0, 1, 0, 1]. Keys pointing the same way as a query get the attention.',['attn-goal','attention','variants','inference']],
+[/\bvalues?\b/i,'Value (V)','A vector each token produces meaning "what I hand over". The attention output is a weighted sum of values.','attention weights [0.731, 0.269], values v₁ = [1, 0], v₂ = [0, 1]\noutput = 0.731·[1, 0] + 0.269·[0, 1] = [0.731, 0.269]',['attn-goal','attention','variants','inference']],
+[/\bheads?\b/i,'Attention head','One independent attention computation inside a layer. Real models have dozens of heads per layer.','32 heads × 128 dims per head = 4,096 = the model width.\n32 layers × 32 heads = 1,024 heads in the model.',['attn-goal','attention','variants','inference']],
+[/\bcausal mask\b|\bmasked\b/i,'Causal mask','Blocks attention to future tokens, so each token sees only itself and what came before. Required for left-to-right generation.','scores for token 2 looking at tokens 1, 2, 3: [2, 1, 5]\nmask the future token: [2, 1, −∞]; e^−∞ = 0\nsoftmax → [0.731, 0.269, 0]: token 3 gets exactly zero weight however high its score.'],
+[/\btransformers?\b/i,'Transformer','The neural-network architecture behind modern LLMs: stacked layers of attention plus small feed-forward networks.','GPT, Claude, Gemini and Llama are all transformers.'],
+[/\blayers?\b/i,'Layer','One block of the network. In a transformer each layer is attention followed by a feed-forward network; models stack 12 to 100+ of them.',''],
+[/\bKV cache\b/i,'KV cache','Memory of the keys and values already computed for earlier tokens, so each new token only computes its own instead of redoing the whole text.','cache per token = 2 (K and V) × layers × KV heads × head dim × bytes\n= 2 × 32 × 32 × 128 × 2 B = 524,288 B = 512 KiB\n× 32,768 tokens = 16 GiB for one sequence (plain MHA, fp16).'],
+[/\bGQA\b|\bgrouped-query\b/i,'Grouped-query attention (GQA)','Several query heads share one key/value head, so the KV cache shrinks by the group size.','same model, 8 KV groups instead of 32 heads:\n2 × 32 × 8 × 128 × 2 B = 128 KiB per token\n× 32,768 tokens = 4 GiB — 4× less than MHA (16 GiB).'],
+[/\bMQA\b|\bmulti-query\b/i,'Multi-query attention (MQA)','All query heads share a single key/value head: the smallest cache, at some quality cost.','1 shared KV head: 2 × 32 × 1 × 128 × 2 B = 16 KiB per token\n× 32,768 tokens = 0.5 GiB — 32× less than MHA.'],
+[/\bMLA\b|\blatent\b/i,'Multi-head latent attention (MLA)','Caches one compressed "latent" vector per token and rebuilds keys and values from it. Introduced in DeepSeek models.','per layer, cache one 512-dim latent + a 64-dim RoPE part:\n32 layers × (512 + 64) × 2 B = 36 KiB per token\n× 32,768 tokens = 1.125 GiB (vs 16 GiB for MHA).'],
+[/\bsliding window\b/i,'Sliding-window attention','Each token attends only to the last W tokens, so memory stops growing after W.','W = 4,096: token 10,000 sees tokens 5,905 – 10,000.\nCache stops at 4,096 tokens × 512 KiB = 2 GiB, whether the context is 32K or 1M.'],
+[/\bcontext\b/i,'Context (window)','All the tokens the model can see at once: prompt plus generated text. Its maximum length is the context window.','200K-token window ≈ 150K words ≈ a 500-page book.\nPrompt 150K + answer 60K = 210K → too long for a 200K window.'],
+[/\bfp16\b|\bbf16\b/i,'fp16 / bf16','16-bit number formats (2 bytes each) used to store weights and caches. Half the memory of 32-bit floats.','2 bytes per number. A 7B-parameter model: 7 × 10⁹ × 2 B = 14 GB of weights (28 GB in 32-bit floats).'],
+[/\bMixture of Experts\b|\bMoE\b/,'Mixture of Experts (MoE)','A layer made of many smaller feed-forward "experts"; each token is sent to only a few of them. Huge total size, modest compute per token.','8 experts, top-2 routing: each token runs through 2 of 8 → 25% of the expert weights per token.'],
+[/\brouter\b|\brouting\b/i,'Router','A small learned network in an MoE layer that scores the experts for each token and picks the top-k.','router scores for one token: E1 = 2.0, E2 = 1.0, the rest lower → pick top-2\nweights = softmax([2, 1]) = e² / (e² + e¹) = 7.389 / 10.107 = 0.731, and 0.269\noutput = 0.731 · E1(x) + 0.269 · E2(x)'],
+[/\bexperts?\b/i,'Expert','One of the parallel feed-forward networks in an MoE layer.',''],
+[/\bload[- ]balancing\b/i,'Load balancing','A training penalty that pushes the router to spread tokens evenly so no expert is overloaded and none sits idle.','64 tokens × top-2 = 128 expert calls ÷ 8 experts = 16 each when perfectly even.\nIf one expert gets 40, it is 2.5× overloaded while others starve.'],
+[/\bactive parameters\b/i,'Active parameters','The weights actually used for one token. In MoE this is far fewer than the total parameter count.','2B shared + 8 experts × 5B = 42B total.\ntop-2 → 2B + 2 × 5B = 12B active per token (≈ 29%).'],
+[/\binference\b/i,'Inference','Running a trained model to produce output — as opposed to training it.',''],
+[/\bprefill\b/i,'Prefill','The first phase of inference: the whole prompt is processed in one parallel pass, filling the KV cache.','prompt of 24 tokens → one parallel pass computes all 24 positions at once and fills the KV cache.'],
+[/\bdecode\b|\bdecoding\b/i,'Decode','The second phase of inference: generate one token per step, each step reading the whole KV cache.','24-token prompt, 16 output tokens:\nwith KV cache: 24 (prefill) + 16 × 1 = 40 token-positions computed\nwithout: 24 + (24 + 25 + … + 39) = 24 + 504 = 528 — 13× more work.'],
+[/\bcompute-bound\b/i,'Compute-bound','Speed limited by how fast the chip can do arithmetic. Prefill is compute-bound.','prefill of 2,000 tokens reuses each weight 2,000 times per read, so the arithmetic units, not memory, set the speed.'],
+[/\bmemory-bandwidth-bound\b/i,'Memory-bandwidth-bound','Speed limited by how fast data moves from memory to the chip. Decode is memory-bound: it re-reads all weights for every token.','decode reads all weights once per token. 14 GB of weights at 2 TB/s memory bandwidth:\n14 GB ÷ 2,000 GB/s = 7 ms per token → at most ≈ 143 tokens/s for one sequence, however fast the arithmetic is.'],
+[/\bmatmul\b/i,'Matmul','Matrix multiplication — the operation that makes up most of an LLM\'s compute.','(m × k) · (k × n) costs m · k · n multiply-adds.\none token through a 4,096 × 4,096 weight matrix: 1 × 4,096 × 4,096 = 16.8M multiply-adds.'],
+[/\bneural net(work)?s?\b|\bnets?\b(?= )/i,'Neural network','Layers of simple units (neurons) connected by weights; training adjusts the weights so the outputs match examples.',''],
+[/\bMLP\b/,'MLP (multi-layer perceptron)','The simplest neural network: fully connected layers with a non-linearity between them.','the toy on slide 6 (2 inputs, two hidden layers of 8, 1 output):\n(2·8 + 8) + (8·8 + 8) + (8·1 + 1) = 24 + 72 + 9 = 105 parameters.'],
+[/\bneurons?\b/i,'Neuron','One unit: multiply inputs by weights, add a bias, apply a non-linear function.','inputs [0.5, −1], weights [0.8, 0.2], bias 0.1\nz = 0.5·0.8 + (−1)·0.2 + 0.1 = 0.4 − 0.2 + 0.1 = 0.3\noutput = tanh(0.3) = 0.291'],
+[/\btanh\b/,'tanh','A non-linear activation function that squashes any number into −1…1. Without non-linearities, stacked layers collapse into one.','tanh(0) = 0, tanh(0.3) = 0.291, tanh(1) = 0.762, tanh(3) = 0.995 — big inputs saturate near ±1.'],
+[/\bSGD\b|\bgradient descent\b/i,'Stochastic gradient descent (SGD)','The training method: for each example, nudge every weight a little in the direction that reduces the loss.','update rule: w ← w − learning rate × gradient\nw = 0.50, gradient = 2.0, lr = 0.03 → 0.50 − 0.06 = 0.44'],
+[/\blearning rate\b/i,'Learning rate','How big each weight update is. Too small learns slowly; too large overshoots and training diverges.','w = 0.50, gradient = 2.0\nlr = 0.03 → w = 0.50 − 0.03 × 2.0 = 0.44 (small step)\nlr = 0.3 → w = 0.50 − 0.3 × 2.0 = −0.10 (jumps past the minimum and can oscillate)'],
+[/\bepochs?\b/i,'Epoch','One full pass over the training data.','160 training points, one update per point → 160 weight updates per epoch. The toy runs 3 epochs per frame = 480 updates.'],
+[/\bloss\b/i,'Loss','A number measuring how wrong the predictions are. Training tries to make it smaller.','cross-entropy = −log(probability given to the right answer)\np = 0.9 → −log 0.9 = 0.105 (good)\np = 0.5 → 0.693 (coin flip)\np = 0.1 → 2.303 (confidently wrong)'],
+[/\bweights?\b/i,'Weights','The learned numbers inside a network. "Training" means adjusting them; "model size" counts them.','a layer from 8 neurons to 8 neurons: 8 × 8 = 64 weights + 8 biases = 72 parameters.',['intro','moe','inference','playground','features']],
+[/\bfeatures?\b/i,'Feature (interpretability)','A direction in the model\'s internal activations that corresponds to a human-recognisable concept.','A "Golden Gate Bridge" feature fires on text about the bridge.',['features','intro']],
+[/\bsparse autoencoder\b/i,'Sparse autoencoder (SAE)','A small network trained to rewrite a model\'s activations as a few active features out of many thousands, making them easier to interpret.',''],
+[/\bsteer(ing)?\b/i,'Steering','Adding a feature\'s direction to the model\'s activations while it runs, to push its output towards that concept.','new activation = activation + strength × feature direction\nh = [0.2, 0.5], weather direction d = [1, 0], strength 4 → h + 4·d = [4.2, 0.5]',['features']],
+[/\binterpretability\b/i,'Interpretability','Research into what is happening inside a model: which internal parts represent which concepts.',''],
+[/\bembeddings?\b/i,'Embedding','A list of numbers (a vector) representing a token, word or document, placed so similar meanings are close together.','2D toy: cat = [−0.6, 0.5], dog = [−0.5, 0.4], tax = [0.6, −0.4]\ncat ↔ dog distance = √(0.1² + 0.1²) = 0.14; cat ↔ tax = √(1.2² + 0.9²) = 1.5 → cat is much closer to dog.'],
+[/\bcosine\b/i,'Cosine similarity','Similarity of two vectors by the angle between them: 1 = same direction, 0 = unrelated, −1 = opposite.','cos = (a · b) / (|a| · |b|)\na = [1, 2], b = [2, 3]: a · b = 1·2 + 2·3 = 8\n|a| = √5 = 2.236, |b| = √13 = 3.606\ncos = 8 / (2.236 × 3.606) = 8 / 8.062 = 0.992 (almost the same direction)\n[1, 0] vs [0, 1] → 0 (unrelated)'],
+[/\bnearest neighbou?rs?\b/i,'Nearest neighbours','The points closest to a given point; in embedding space, the most similar items.','distance from (0, 0) to (3, 4) = √(3² + 4²) = √25 = 5. Sort every point by distance, keep the 5 smallest.'],
+[/\bclusters?\b/i,'Cluster','A group of points that sit close together — in embeddings, usually items with related meaning.','',['atlas']],
+[/\bLLMs?\b/,'LLM (large language model)','A neural network trained on huge amounts of text to predict the next token; chat assistants are LLMs fine-tuned to follow instructions.',''],
+[/\bagent loop\b/i,'Agent loop','The cycle at the heart of an agent: call the model → run the tools it asks for → feed results back → repeat until it answers.',''],
+[/\bagents?\b/i,'Agent','An LLM in a loop that can call tools, look at the results and decide the next step until the task is done.','"Fix the failing test": read file → run tests → edit → run tests again.'],
+[/\btool calls?\b|\btool-use\b|\btool use\b/i,'Tool call','The model\'s structured request to run a function, e.g. {"name": "get_weather", "input": {"city": "Paris"}}. Your code runs it and sends back the result.',''],
+[/\btools?\b/i,'Tool','A function the model may ask to run — search, database query, file edit, API call — described to it by name, description and input schema.',''],
+[/\bRAG\b|\bretrieval\b/,'RAG (retrieval-augmented generation)','Before answering, fetch relevant passages from your documents (usually by embedding search) and put them in the prompt.','Q: "What is our refund policy?" → retrieve the policy paragraph → answer from it.'],
+[/\bMCP\b/,'MCP (Model Context Protocol)','An open protocol for connecting models to tools and data sources through standard "servers", so one integration works across many apps.',''],
+[/\bschemas?\b/i,'Schema','A formal description of a data shape: field names, types, which are required. Used to define tool inputs and validate model output.','{"city": string, "days": integer ≥ 1}'],
+[/\bstructured output\b|\bvalidated output\b|\btyped output\b/i,'Structured output','Making the model return data in a fixed shape (JSON matching a schema) that code can rely on, instead of free text.',''],
+[/\bPydantic\b/,'Pydantic','The most widely used Python library for declaring typed data models and validating data against them.',''],
+[/\bworkflows?\b/i,'Workflow','A predefined sequence or graph of steps (model calls, tools, code) — more predictable than letting an agent decide everything.',''],
+[/\bgraph\b/i,'Graph','Nodes (steps) connected by edges (what runs next). Unlike a straight chain, a graph can branch and loop.',''],
+[/\bnodes?\b/,'Node','One step in a graph workflow — usually a function that reads state and returns updates.',''],
+[/\bstate\b/i,'State','The data a workflow carries between steps: messages so far, intermediate results, flags.',''],
+[/\bcheckpoint(s|ing|ed)?\b/i,'Checkpoint','A saved snapshot of a run\'s state so it can resume after a crash or a pause.','A run waits two days for a manager\'s approval, then continues from the checkpoint.'],
+[/\bhuman-in-the-loop\b|\bfor a human\b|\bhuman approval\b/i,'Human-in-the-loop','Pausing a run so a person can approve, edit or reject a step before it continues.','The agent drafts a refund; a person clicks Approve before it is sent.'],
+[/\bhandoffs?\b/i,'Handoff','One agent passing the conversation to another, more specialised agent.','A triage agent hands a billing question to the billing agent.'],
+[/\bguardrails?\b/i,'Guardrail','A check on input or output that can stop the run, e.g. blocking off-topic requests or leaked secrets.',''],
+[/\bmiddleware\b/i,'Middleware','Code that wraps each step of the agent loop to inspect or change it — logging, trimming history, approvals.',''],
+[/\bstreaming\b|\bstream\b/i,'Streaming','Sending output piece by piece as it is generated, so users see text appear immediately.',''],
+[/\bsystem prompt\b|\binstructions\b/i,'System prompt / instructions','Standing instructions that frame every request: role, rules, tone, output format.','"You are a support agent. Answer only from the docs."'],
+[/\bprompts?\b/i,'Prompt','The text (and other input) sent to the model for one request.',''],
+[/\bevals?\b|\bevaluation\b/i,'Evals','Automated tests of model or agent quality on a fixed set of examples, scored by rules, metrics or another model.','50 test questions, 42 answered correctly → 84%. After a prompt change: 46 / 50 = 92% — an 8-point improvement you can measure.'],
+[/\btrac(ing|es?)\b|\bobservability\b|\btelemetry\b/i,'Tracing / observability','Recording every model call, tool call, input and output of a run so you can debug and measure it.',''],
+[/\bReAct\b/,'ReAct','"Reason + Act": the model alternates between thinking about what to do, taking an action (tool call) and observing the result.',''],
+[/\bsandbox(ed)?\b/i,'Sandbox','An isolated environment (container or VM) where agent-written code runs without access to your real system.',''],
+[/\bmulti-agent\b/i,'Multi-agent','Several agents with different roles or tools working on one task, passing work or sharing state.',''],
+[/\bvector stores?\b/i,'Vector store','A database that stores embeddings and finds the nearest ones to a query quickly.',''],
+[/\bretrievers?\b/i,'Retriever','The component that, given a question, fetches the most relevant documents or chunks.',''],
+[/\bchunks?\b/i,'Chunk','A piece of a document (a few hundred tokens) stored and retrieved separately in RAG.',''],
+[/\bmetric\b/i,'Metric','A function that scores an output, e.g. exact match or "did the answer cite a source?". Optimizers and evals need one.','exact match on 50 test questions, 42 right → 42 / 50 = 0.84.'],
+[/\bfew-shot\b|\bdemos\b/i,'Few-shot examples','Worked input → output examples placed in the prompt to show the model what you want.',''],
+[/\bharness\b/i,'Harness','The code around the model that runs the agent loop: tools, context management, permissions, retries.','Claude Code is a harness around Claude.'],
+[/\bSDK\b/,'SDK','Software development kit: a library for calling a service or building on a platform from your code.',''],
+];
+function glossify(){const skip='code,pre,button,select,option,label,a,.tok,.tag,h1,h2,h3,script,style,[data-tip],.flow,.concept,table,canvas,#tip,#anote,#mstats,#istat,#pstat,#aInfo,#fOut,#fbars,#tokbars,#vbars,#mbars,#icells,#gen,#cOut,.fwnote,#tipcov';let n=0;
+  $$('main section').forEach(sec=>{const used=new Set(),w=document.createTreeWalker(sec,NodeFilter.SHOW_TEXT,{acceptNode:t=>!t.nodeValue.trim()||t.parentElement.closest(skip)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}),texts=[];
+    while(w.nextNode())texts.push(w.currentNode);
+    texts.forEach(t=>{for(;;){let best=null;GLOSS.forEach((g,i)=>{if(used.has(g[1])||(g[4]&&!g[4].includes(sec.id)))return;const m=g[0].exec(t.nodeValue);if(m&&(!best||m.index<best.m.index||(m.index===best.m.index&&m[0].length>best.m[0].length)))best={m,g}});
+      if(!best)break;used.add(best.g[1]);const hit=t.splitText(best.m.index),rest=hit.splitText(best.m[0].length),sp=document.createElement('span');
+      sp.className='term';sp.dataset.tip=best.g[1]+' — '+best.g[2]+(best.g[3]?'\nExample: '+best.g[3]:'');hit.replaceWith(sp);sp.appendChild(hit);n++;t=rest}})});
+  return n}
+const nTerms=glossify();
+/* ================= tooltips ================= */
+const TIPS={
+'#theme':'Switch between light and dark theme. The first visit follows your system setting.',
+'#jump':'Jump straight to any slide. Slides are grouped: how an LLM works, then the agent frameworks.',
+'#prev':'Previous slide. Shortcut: ← (ignored while a slider or text box has focus).',
+'#next':'Next slide. Shortcut: → (ignored while a slider or text box has focus).',
+'#prog':'How far through the deck you are.',
+'#sIn':'Type 2 to 8 numbers separated by commas or spaces, e.g. 2, 1, 0. Negative and decimal numbers are fine. Every row below recomputes as you type.',
+'#sEx1':'Load the next-token scores from slide 1 (mat 5.0, floor 3.6, sofa 3.4).',
+'#sEx2':'Load a list with a negative number, to see plain normalising fail while softmax still works.',
+'#sEx3':'Load four equal scores: a uniform distribution with maximum entropy and a tie for argmax.',
+'#sDraw':'Draw 100 random items using the softmax probabilities and add them to the counts. Watch the counts approach the expected values as draws accumulate.',
+'#sClear':'Set all sample counts back to zero.',
+'#temp':'Temperature divides every logit before softmax. Below 1 sharpens the distribution (more predictable); above 1 flattens it (more random). Drag and watch the bars.',
+'#topk':'Keep only the k highest-scoring tokens, zero the rest, then renormalise. k = 1 is greedy decoding.',
+'#sample':'Draw one token at random from the bars, using the current temperature and top-k. Press repeatedly to see the randomness.',
+'#reset1':'Clear the sampled token. Temperature and top-k stay as they are.',
+'#tokbars':'Probability of each candidate next token. Grey bars were cut away by top-k.',
+'#gWord':'Switch the last word. "tired" makes the query look for something alive, so "animal" wins; "wide" looks for a place, so "street" wins. Same sentence, different meaning.',
+'#gStr':'Scales the query vector. Bigger query → bigger dot products → softmax picks more decisively. At 0 every score is 0, so the weights are 0.5 / 0.5: a plain average.',
+'#lTok':'Pick a toy vocabulary. English-heavy: whole English words, letters for other Latin scripts, raw UTF-8 bytes for everything else. Multilingual: also contains these sentences\' words and characters. Watch the token counts change.',
+'#lShow':'Which language\'s token split to show as chips. Faded chips like <E7> are single bytes: the tokenizer had no entry for that character.',
+'#head':'Pick one of three hand-built attention heads. Real models have dozens per layer, each learning its own pattern.',
+'#causal':'On: a token can only attend to itself and earlier tokens (GPT-style generation). Off: bidirectional, BERT-style attention.',
+'#atok':'Click any word to make it the query. Shading shows how strongly that word attends to each other word.',
+'#amat':'Full attention matrix: rows are query words, columns are key words, cells are weights. Every row sums to 1.',
+'#vL':'Number of transformer layers. Each layer keeps its own KV cache, so cache size grows linearly with layers.',
+'#vH':'Number of query heads. In plain multi-head attention (MHA) each one also has its own K and V head.',
+'#vD':'Size of each head\'s vector. Cache size scales linearly with it.',
+'#vG':'Grouped-query attention: query heads share K/V within this many groups. 1 group = multi-query attention; groups = heads = plain MHA.',
+'#vC':'Multi-head latent attention caches one compressed vector of this size per token per layer instead of full K and V.',
+'#vW':'Sliding-window attention keeps only the last W tokens in the cache, so memory stops growing after W.',
+'#vT':'Number of tokens being cached. Total cache = per-token cost × context length.',
+'#vbars':'Cache memory per token and for the whole context, drawn relative to plain MHA.',
+'#mK':'How many experts each token is sent to. More experts per token means more compute per token.',
+'#mB':'Strength of the load-balancing pressure. 0% lets the router keep favouring its popular experts; 100% removes that bias.',
+'#mNew':'Route a fresh random batch of 64 tokens with the same settings.',
+'#mbars':'Tokens each expert received. Red = overloaded (over 1.5× fair share), grey = starved (under 0.5×).',
+'#iP':'Prompt length. All of it is processed in one parallel prefill pass. Changing it restarts the run.',
+'#iO':'How many tokens to generate, one per decode step. Changing it restarts the run.',
+'#iC':'Keep keys and values of earlier tokens. Off: every decode step recomputes the whole sequence.',
+'#iStep':'Advance one step. The first press runs prefill; each later press decodes one token.',
+'#iRun':'Play every remaining step automatically.',
+'#iReset':'Go back to before prefill.',
+'#icells':'One square per token position. P = prompt, G = generated. Blue = computed this step, grey = read from cache, orange outline = newest.',
+'#pData':'Two-class dataset (orange vs blue). Changing it restarts training.',
+'#pLay':'Number of hidden layers. More layers can bend the decision boundary more. Changing it restarts training.',
+'#pNeu':'Neurons in each hidden layer. Changing it restarts training.',
+'#pLr':'Step size of each weight update. Too small learns slowly; too large overshoots and oscillates.',
+'#pPlay':'Start or pause training. Each frame runs 3 epochs of stochastic gradient descent.',
+'#pReset':'New random weights; epoch back to 0.',
+'#pcv':'Background colour = the network\'s prediction at that point; dots = training data. Stronger colour = more confident.',
+'#fIn':'Type any text. Words in a toy feature\'s keyword list get outlined in that feature\'s colour.',
+'#fSt':'Pick a feature to amplify in the toy next-word distribution, like feature steering on Neuronpedia.',
+'#fStr':'How hard to push the chosen feature. 0 = no steering.',
+'#fbars':'How many words in your text activate each feature.',
+'#aQ':'Highlight words containing this text; everything else is dimmed.',
+'#acv':'Hover a dot to see its 5 nearest neighbours; click to pin it, click again to unpin.'};
+Object.entries(TIPS).forEach(([s,t])=>{const el=$(s);if(!el)return;const host=el.matches('input,select')&&el.closest('label')||el;host.dataset.tip=t;el.setAttribute('aria-description',t)});
+$$('main .fwplay').forEach(b=>b.dataset.tip='Animate one run step by step. Each box lights up in order with a one-line explanation.');
+$$('main .fwcopy').forEach(b=>b.dataset.tip='Copy the example to the clipboard. It is a sketch adapted from the quickstart: install the package and set an API key first.');
+const tip=$('#tip');let tipEl=null;
+function placeTip(x,y){const r=tip.getBoundingClientRect();let L=x+14,T=y+18;if(L+r.width>innerWidth-8)L=innerWidth-r.width-8;if(T+r.height>innerHeight-60)T=y-r.height-12;tip.style.left=Math.max(8,L)+'px';tip.style.top=Math.max(8,T)+'px'}
+function showTip(el,x,y){tipEl=el;tip.textContent=el.dataset.tip;tip.classList.add('on');placeTip(x,y)}
+function hideTip(){tipEl=null;tip.classList.remove('on')}
+document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-tip]');if(el){if(el!==tipEl)showTip(el,e.clientX,e.clientY)}else hideTip()});
+document.addEventListener('mousemove',e=>{if(tipEl)placeTip(e.clientX,e.clientY)});
+document.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el){const r=el.getBoundingClientRect();showTip(el,r.left,r.bottom)}});
+document.addEventListener('focusout',hideTip);
+{const ctl=$$('header button,header select,#deck button,main button,main select,main input,main canvas,#atok,#amat,main .concept,main .flow .st');
+ const n=ctl.filter(e=>e.closest('[data-tip]')).length;$('#tipcov').textContent=`Tooltips cover ${n} of ${ctl.length} interactive elements (${Math.round(n/ctl.length*100)}%), plus ${nTerms} vocabulary terms across the slides — dotted underline, hover for a definition and example.`}
+
+/* ================= slide deck ================= */
+const slides=$$('main > section');let cur=-1;
+{let html='',g=null;slides.forEach(s=>{if(s.dataset.group!==g){if(g!==null)html+='</optgroup>';g=s.dataset.group;html+=`<optgroup label="${esc(g)}">`}html+=`<option value="${s.id}">${esc(s.dataset.title||s.id)}</option>`});$('#jump').innerHTML=html+'</optgroup>'}
+function go(i){i=Math.max(0,Math.min(slides.length-1,i));if(i===cur)return;
+  if(slides[cur]&&slides[cur].id==='playground'&&pRun)$('#pPlay').click();
+  cur=i;slides.forEach((s,k)=>s.classList.toggle('cur',k===i));const id=slides[i].id;
+  $('#count').textContent=`${i+1} / ${slides.length}`;$('#prog i').style.width=((i+1)/slides.length*100)+'%';
+  $('#prev').disabled=i===0;$('#next').disabled=i===slides.length-1;$('#jump').value=id;
+  if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);window.scrollTo(0,0);hideTip();
+  if(id==='atlas')drawAtlas();if(id==='playground')drawPG()}
+const byId=h=>slides.findIndex(s=>'#'+s.id===h);
+$('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);
+$('#jump').onchange=e=>go(byId('#'+e.target.value));
+addEventListener('hashchange',()=>{const i=byId(location.hash);if(i>=0)go(i)});
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea')||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'){go(cur+1);e.preventDefault()}else if(e.key==='ArrowLeft'||e.key==='PageUp'){go(cur-1);e.preventDefault()}else if(e.key==='Home')go(0);else if(e.key==='End')go(slides.length-1)});
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+go(Math.max(0,byId(location.hash)));
+addEventListener('load',()=>requestAnimationFrame(()=>scrollTo(0,0)));
+</script>
+</body>
+</html>
+
+</body></html>

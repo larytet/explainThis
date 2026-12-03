@@ -1,467 +1,490 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>How Git Remembers</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Git remembers: a guide</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-/* Layout: one reading column; each part = short intro, live panel, "Show me" stepper. Object types carry fixed colors (blob/tree/commit/ref); red/amber/green are reserved for changed/leftover/clean. */
 :root{
   --bg:#f1f4f8; --surface:#ffffff; --surface2:#e8edf3; --ink:#122030; --muted:#566879; --line:#d2dbe5;
-  --accent:#0b6e7a; --accent-soft:#d5edf0; --code:#eaf0f6;
+  --accent:#0b6e7a; --accent-soft:#d5edf0; --accent-ink:#ffffff; --code:#eaf0f6;
   --blob:#2a68c9; --tree:#1f8556; --commit:#a86f08; --ref:#7650c2;
   --bad:#c23636; --bad-soft:#fbe2e2; --ok:#1f8556; --ok-soft:#d9f1e4; --warn:#a86f08; --warn-soft:#faecc9;
   --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0c131a; --surface:#131d27; --surface2:#1b2835; --ink:#e5ecf3; --muted:#93a5b6; --line:#2a3a49;
-  --accent:#4cc3d0; --accent-soft:#12383e; --code:#0e1822;
+  --accent:#4cc3d0; --accent-soft:#12383e; --accent-ink:#051216; --code:#0e1822;
   --blob:#78a9ff; --tree:#4fcb98; --commit:#e9b24c; --ref:#b69bff;
-  --bad:#ff8080; --bad-soft:#3b1d21; --ok:#4fcb98; --ok-soft:#12342a; --warn:#e9b24c; --warn-soft:#3a2d10; color-scheme:dark}}
+  --bad:#ff8080; --bad-soft:#3b1d21; --ok:#4fcb98; --ok-soft:#12342a; --warn:#e9b24c; --warn-soft:#3a2d10;}}
 :root[data-theme="dark"]{
   --bg:#0c131a; --surface:#131d27; --surface2:#1b2835; --ink:#e5ecf3; --muted:#93a5b6; --line:#2a3a49;
-  --accent:#4cc3d0; --accent-soft:#12383e; --code:#0e1822;
+  --accent:#4cc3d0; --accent-soft:#12383e; --accent-ink:#051216; --code:#0e1822;
   --blob:#78a9ff; --tree:#4fcb98; --commit:#e9b24c; --ref:#b69bff;
-  --bad:#ff8080; --bad-soft:#3b1d21; --ok:#4fcb98; --ok-soft:#12342a; --warn:#e9b24c; --warn-soft:#3a2d10; color-scheme:dark}
+  --bad:#ff8080; --bad-soft:#3b1d21; --ok:#4fcb98; --ok-soft:#12342a; --warn:#e9b24c; --warn-soft:#3a2d10;}
 
 *{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);
-  padding-block:28px 110px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
-h1,h2,h3{font-weight:600;line-height:1.2;text-wrap:balance;margin:0}
-h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.02em}
-h2{font-size:clamp(22px,3vw,28px);letter-spacing:-.01em}
-h3{font-size:16px}
-p{margin:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.12;letter-spacing:-.02em;font-weight:600}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.18;letter-spacing:-.01em;font-weight:600;text-wrap:balance}
+h3{font-size:14px;font-weight:600}
 code,pre,.mono{font-family:var(--mono);font-size:13px}
 code{background:var(--code);padding:1px 5px;border-radius:4px}
 .eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:500}
-.lead{font-size:18px;color:var(--muted);max-width:68ch}
-.muted{color:var(--muted)}
-.small{font-size:14px}
-header{display:flex;flex-direction:column;gap:16px}
-.hero-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-nav.pills{display:flex;flex-wrap:wrap;gap:8px}
-nav.pills a{font-size:14px;color:var(--ink);text-decoration:none;border:1px solid var(--line);padding:6px 12px;border-radius:999px;background:var(--surface)}
-nav.pills a:hover{border-color:var(--accent);color:var(--accent)}
-section{display:flex;flex-direction:column;gap:18px;scroll-margin-top:16px}
-.intro{max-width:70ch;color:var(--muted)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
-.row2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
-@media (max-width:760px){.row2{grid-template-columns:minmax(0,1fr)}}
-.btn{font:500 14px var(--sans);border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer}
-.btn:hover{border-color:var(--accent)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-[data-theme="dark"] .btn.primary{color:#051216}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary{color:#051216}}
-.btn:focus-visible,.term:focus-visible,.orow:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.btn[disabled]{opacity:.45;cursor:default}
-input[type=text],textarea,select{font:14px var(--mono);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
-textarea{resize:vertical}
-label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+.muted{color:var(--muted)} .small{font-size:14px} .note{font-size:12.5px;color:var(--muted)}
 
-/* glossary terms + tooltip */
-.term{border-bottom:1.5px dotted var(--accent);cursor:help;white-space:nowrap}
-.term:hover{background:var(--accent-soft)}
+/* chrome */
+#top{display:flex;gap:4px;padding:10px 20px 0;flex:none}
+#top button{flex:1;height:8px;border:0;border-radius:4px;background:var(--line);padding:0;cursor:pointer}
+#top button.done{background:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#top button.on{background:var(--accent)}
+#stage{flex:1;min-height:0;position:relative}
+.frame{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;padding:20px 32px;overflow:auto;align-content:center}
+.frame.on{display:grid}
+.frame.one{grid-template-columns:minmax(0,1fr);max-width:1100px;margin:0 auto;width:100%}
+.prose{display:flex;flex-direction:column;gap:14px;align-self:center}
+.prose p{color:var(--muted);font-size:16.5px}
+.prose p b{color:var(--ink);font-weight:600}
+.model{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0;align-self:center}
+.model>h3{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.readout{font-size:14px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);min-height:38px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#bot{flex:none;display:flex;align-items:center;gap:12px;padding:10px 20px 14px}
+#count{flex:1;text-align:center;font-size:14px;color:var(--muted)}
+#count b{color:var(--ink);font-weight:600}
+.btn{font:500 14px var(--sans);border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 14px;border-radius:8px;cursor:pointer}
+.btn:hover:not([disabled]){border-color:var(--accent)}
+.btn[disabled]{opacity:.4;cursor:default}
+.btn.primary,.btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.t:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+input[type=text],textarea,select{font:14px var(--mono);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+textarea{resize:none}
+
+/* tooltips */
+.t{border-bottom:1.5px dotted var(--accent);cursor:help}
+.t:hover{background:var(--accent-soft)}
 #tip{position:fixed;z-index:50;max-width:min(320px,calc(100vw - 16px));background:var(--ink);color:var(--bg);padding:10px 12px;border-radius:8px;font-size:13.5px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.25);pointer-events:none}
 #tip strong{display:block;margin-bottom:2px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;opacity:.75}
 #tip code{background:rgba(127,127,127,.25);color:inherit}
+[hidden]{display:none!important}
 
-/* object chips */
-.chip{display:inline-block;font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:5px;min-width:54px;text-align:center}
+/* shared bits */
+.chip{display:inline-block;font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:5px;min-width:54px;text-align:center}
 .t-blob{color:var(--blob);background:color-mix(in srgb,var(--blob) 15%,transparent)}
 .t-tree{color:var(--tree);background:color-mix(in srgb,var(--tree) 15%,transparent)}
 .t-commit{color:var(--commit);background:color-mix(in srgb,var(--commit) 17%,transparent)}
 .t-ref{color:var(--ref);background:color-mix(in srgb,var(--ref) 15%,transparent)}
-.badge{font-size:11px;padding:1px 7px;border-radius:999px;font-weight:500}
-.b-ok{background:var(--ok-soft);color:var(--ok)}
-.b-bad{background:var(--bad-soft);color:var(--bad)}
-.b-warn{background:var(--warn-soft);color:var(--warn)}
-.b-acc{background:var(--accent-soft);color:var(--accent)}
+.badge{font-size:11px;padding:1px 7px;border-radius:999px;font-weight:500;display:inline-block}
+.b-ok{background:var(--ok-soft);color:var(--ok)} .b-bad{background:var(--bad-soft);color:var(--bad)}
+.b-warn{background:var(--warn-soft);color:var(--warn)} .b-acc{background:var(--accent-soft);color:var(--accent)}
+.callout{border-radius:10px;padding:10px 12px;font-size:14px;border:1px solid var(--bad);background:var(--bad-soft);color:var(--ink)}
+.callout.warn{border-color:var(--warn);background:var(--warn-soft)}
 
-/* stepper */
-.stepper{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-.st-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.st-dots{display:flex;gap:6px;margin-left:auto}
-.st-dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--muted);background:transparent;padding:0;cursor:pointer}
-.st-dot.on{background:var(--accent);border-color:var(--accent)}
-.st-dot.done{border-color:var(--accent)}
-.st-title{font-size:16px}
-.st-text{color:var(--muted);margin-top:2px;max-width:78ch}
-.st-text b{color:var(--ink);font-weight:600}
-
-/* S1 objects */
-.orows{display:flex;flex-direction:column;gap:3px}
-.orow{display:grid;grid-template-columns:62px auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 8px;cursor:pointer;color:var(--ink);font:14px var(--sans)}
+/* f1 hash */
+.stored{font:12.5px var(--mono);background:var(--code);padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
+.hashline{font:500 17px var(--mono);word-break:break-all;line-height:1.6}
+.hashline .d{background:var(--bad-soft);color:var(--bad)}
+/* f2 objects */
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px}
+.orows{display:flex;flex-direction:column;gap:2px}
+.orow{display:grid;grid-template-columns:62px auto minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;background:transparent;border:1px solid transparent;border-radius:8px;padding:4px 6px;cursor:pointer;color:var(--ink);font:13px var(--sans)}
 .orow:hover{background:var(--surface2)}
 .orow.sel{border-color:var(--accent);background:var(--accent-soft)}
-.orow .oname{min-width:0;overflow-wrap:anywhere}
-.orow .id{font:13px var(--mono);color:var(--muted)}
-#objs[data-hl="blob"] .orow:not([data-type="blob"]),#objs[data-hl="tree"] .orow:not([data-type="tree"]),
-#objs[data-hl="commit"] .orow:not([data-type="commit"]),#objs[data-hl="ref"] .orow:not([data-type="ref"]){opacity:.3}
-.detail{background:var(--code);border-radius:8px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 var(--mono);min-height:150px}
-.hashline{font:500 18px var(--mono);letter-spacing:.02em;word-break:break-all;line-height:1.7}
-.hashline .d{background:var(--bad-soft);color:var(--bad)}
-.stored{font:13px var(--mono);background:var(--code);padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
-
-/* S2 chain */
-.chain{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
-.cc{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.orow.dim{opacity:.3}
+.orow .id{font:12px var(--mono);color:var(--muted)}
+.detail{background:var(--code);border-radius:8px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 var(--mono);min-height:170px}
+/* chain */
+.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cc{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .cc.changed{border-color:var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface))}
-.cc-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-.cc-label{font:600 15px var(--mono)}
-.cc-msg{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.cc-label{font:600 14px var(--mono)}
+.cc-msg{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;min-height:34px}
 .cc-msg.diff{color:var(--bad)}
-.kv{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
-.kv .k{width:48px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.kv{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:12px}
+.kv .k{width:42px;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}
+.kv code{font-size:12px}
 .kv code.diff{background:var(--bad-soft);color:var(--bad)}
-.kv s{opacity:.55;font:12px var(--mono)}
-.files{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-.files span{font:12px var(--mono);background:var(--code);padding:2px 6px;border-radius:5px}
-.files span.diff{background:var(--bad-soft);color:var(--bad)}
-.sumline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.ghost{opacity:.6;font:13px var(--mono);overflow-wrap:anywhere}
-
-/* diagrams + terminals */
-.scroll{overflow-x:auto}
-.scroll>svg{min-width:690px;width:100%;height:auto;display:block}
+.kv s{opacity:.55;font:11px var(--mono)}
+.files{display:flex;gap:4px;flex-wrap:wrap}
+.files span{font:11px var(--mono);background:var(--code);padding:1px 5px;border-radius:5px}
+.ghost{opacity:.65;font:12px var(--mono);overflow-wrap:anywhere}
+/* scene */
+.model svg{width:100%;height:auto;display:block;max-height:300px}
 svg text{font-family:var(--sans);fill:var(--ink)}
-svg .m{font-family:var(--mono);font-size:12px}
-svg .s{font-size:12px;fill:var(--muted)}
+svg .m{font-family:var(--mono);font-size:12px} svg .s{font-size:12px;fill:var(--muted)}
 svg .n{fill:var(--surface);stroke:var(--commit);stroke-width:1.5}
 svg .n.bad{stroke:var(--bad);stroke-width:3}
 svg .bl{fill:color-mix(in srgb,var(--blob) 14%,var(--surface));stroke:var(--blob);stroke-width:1.5}
-svg .flag{fill:var(--ref);}
-svg .flagt{fill:#fff;font-size:12px;font-weight:600}
+svg .flag{fill:var(--ref)} svg .flagt{fill:#fff;font-size:12px;font-weight:600}
 svg .ar{stroke:var(--muted);stroke-width:1.5;fill:none}
 svg .dash{stroke:var(--blob);stroke-width:1.5;stroke-dasharray:4 4;fill:none}
 svg .cl{fill:var(--ok-soft);stroke:var(--ok);stroke-width:1.5}
-.term2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-@media (max-width:700px){.term2{grid-template-columns:minmax(0,1fr)}}
-.pane{background:var(--code);border-radius:8px;padding:10px 12px;font:12.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
-.pane h4{margin:0 0 6px;font:600 11px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-
-/* S4 */
-table{border-collapse:collapse;width:100%;font-size:14px;min-width:640px}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
-tr.me td{background:var(--accent-soft)}
-.loc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-@media (max-width:700px){.loc{grid-template-columns:minmax(0,1fr)}}
-.cell{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
-.cell h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pane{background:var(--code);border-radius:8px;padding:8px 10px;font:11.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.pane h4{margin:0 0 4px;font:600 10.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+/* tools / runbook */
+.opts{display:flex;flex-direction:column;gap:6px}
+.opt{text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 10px;cursor:pointer;font:14px var(--sans)}
+.opt:hover{border-color:var(--accent)}
+.opt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.cmd{position:relative;background:var(--code);border-radius:8px;padding:10px 70px 10px 12px}
+.cmd pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;line-height:1.6}
+.cmd .copy{position:absolute;top:6px;right:6px;font-size:12px;padding:3px 9px}
+/* holders */
+.chainrow{display:flex;flex-direction:column;gap:4px}
+.chainrow.ghostrow{opacity:.55} .chainrow.gone{opacity:.35;text-decoration:line-through}
+.cl-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px}
+.cl-row .arrow{color:var(--muted)}
+.hash{font:12px var(--mono);padding:2px 7px;border-radius:6px;background:var(--code);border:1px solid var(--line)}
+.hash.badc{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.hash.newc{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.loc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cell{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;background:var(--surface);font-size:13px}
+.cell h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
 .cell.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface))}
 .cell.warn{border-color:var(--warn);background:color-mix(in srgb,var(--warn-soft) 55%,var(--surface))}
 .cell.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok-soft) 55%,var(--surface))}
-.cell p{font-size:14px}
-.cl-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
-.cl-row .arrow{color:var(--muted)}
-.hash{font:12.5px var(--mono);padding:3px 8px;border-radius:6px;background:var(--code);border:1px solid var(--line)}
-.hash.badc{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
-.hash.newc{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
-.chainrow{display:flex;flex-direction:column;gap:6px;transition:opacity .3s}
-.chainrow.hide{display:none}
-.chainrow.ghostrow{opacity:.55}
-.chainrow.gone{opacity:.35;text-decoration:line-through}
-.life{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-@media (max-width:760px){.life{grid-template-columns:minmax(0,1fr)}}
-.life>div{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface);font-size:13.5px;display:flex;flex-direction:column;gap:4px}
+/* life */
+.life{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.life>div{border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);font-size:13px;display:flex;flex-direction:column;gap:3px;opacity:.55}
+.life>div.on{opacity:1;border-color:var(--accent);background:var(--accent-soft)}
 .life b{font-size:13px}
-.cmd{position:relative;background:var(--code);border-radius:8px;padding:10px 70px 10px 12px;margin-top:6px}
-.cmd pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;line-height:1.6}
-.cmd .copy{position:absolute;top:6px;right:6px;font-size:12px;padding:4px 9px}
-ol.run{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px;counter-reset:r}
-ol.run>li{counter-increment:r;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px}
-ol.run>li::before{content:counter(r);width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font:600 13px var(--mono)}
-[data-theme="dark"] ol.run>li::before{color:#051216}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) ol.run>li::before{color:#051216}}
-.callout{border-radius:10px;padding:12px 14px;font-size:14.5px;border:1px solid var(--warn);background:var(--warn-soft)}
-.callout.bad{border-color:var(--bad);background:var(--bad-soft)}
-.note{font-size:13px;color:var(--muted)}
-#tourBar{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;max-width:620px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 28px rgba(0,0,0,.3)}
-#tourBar span{flex:1;min-width:160px;font-size:14px}
-#tourBar .btn{background:transparent;color:var(--bg);border-color:rgba(127,127,127,.6);padding:5px 11px}
-.flash{animation:fl 1.2s ease-out}
-@keyframes fl{from{box-shadow:0 0 0 6px var(--accent-soft)}to{box-shadow:0 0 0 0 transparent}}
-@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+/* summary */
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.card b{font-size:14px} .card span{font-size:14px;color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills button{font:14px var(--sans);color:var(--ink);border:1px solid var(--line);padding:6px 12px;border-radius:999px;background:var(--surface);cursor:pointer}
+.pills button:hover{border-color:var(--accent);color:var(--accent)}
+
+@media (max-width:860px){
+  .frame,.frame.one{grid-template-columns:minmax(0,1fr);align-content:start;gap:16px;padding:16px}
+  .two,.panes,.loc,.life,.cards{grid-template-columns:minmax(0,1fr)}
+  .chain{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-
+</head>
+<body>
+<div id="top" role="tablist" aria-label="Frames"></div>
 <div id="tip" hidden role="tooltip"></div>
+<main id="stage">
 
-<div class="wrap">
-<header>
-  <p class="eyebrow">Mock explainer - interactive</p>
-  <h1>How Git remembers</h1>
-  <p class="lead">Git never edits history. It stores every piece of content under a fingerprint of that content, and it chains commits together by those fingerprints. That is why <t k="revert">a revert</t> leaves your data in the repository, and why deleting a file for real means <t k="rewrite">rewriting history</t>.</p>
-  <div class="hero-actions">
-    <button class="btn primary" id="tourBtn">Show me the whole story</button>
-    <span class="note">Dotted words have a tooltip. Every section also has its own "Show me".</span>
+<!-- 0 START -->
+<section class="frame one" data-title="Start">
+  <div class="prose">
+    <p class="eyebrow">Interactive guide</p>
+    <h1>How Git remembers</h1>
+    <p style="font-size:19px">Git never edits history. It stores every piece of content under a fingerprint of that content, and it chains commits together by those fingerprints. That is why <t k="revert">a revert</t> leaves your data in the repository, and why deleting a file for real means <t k="rewrite">rewriting history</t>.</p>
+    <p class="small">Dotted words have a tooltip. Every frame has a small model to try. Use the arrow keys or the buttons below.</p>
+    <div class="pills" id="map"></div>
   </div>
-  <nav class="pills" aria-label="Sections">
-    <a href="#s1">1 Storage</a><a href="#s2">2 Hash chain</a><a href="#s3">3 Why revert keeps data</a><a href="#s4">4 Removing a blob</a>
-  </nav>
-</header>
+</section>
 
-<!-- ============ 1 STORAGE ============ -->
-<section id="s1">
-  <p class="eyebrow">Part 1 of 4</p>
-  <h2>Everything is an object with a name made of its content</h2>
-  <p class="intro">Inside <code>.git/objects</code> Git keeps a key-value store, the <t k="odb">object database</t>. The key is the <t k="sha1">SHA-1</t> of the value. That makes it <t k="content-addressed">content-addressed</t>: the name of a thing is computed from the thing. Four kinds of <t k="object">object</t> exist, and the three below make up every snapshot.</p>
-  <div class="row2">
-    <div class="card">
-      <h3 style="margin-bottom:10px">One branch, two commits, as Git stores them <span class="note">(click any row)</span></h3>
-      <div class="orows" id="objs"></div>
-    </div>
-    <div class="card" style="display:flex;flex-direction:column;gap:8px">
-      <h3>Raw content</h3>
-      <div class="detail" id="detail"></div>
-      <p class="note" id="detailNote"></p>
-    </div>
+<!-- 1 HASH -->
+<section class="frame" data-title="A name made of content">
+  <div class="prose">
+    <p class="eyebrow">1 · Storage</p>
+    <h2>Everything is an object named by its content</h2>
+    <p>Inside <code>.git/objects</code> Git keeps a key-value store, the <t k="odb">object database</t>. The key is the <t k="sha1">SHA-1</t> of the value. That makes it <t k="content-addressed">content-addressed</t>: the name of a thing is computed from the thing.</p>
+    <p>Change one byte and the <t k="hash">hash</t> becomes unrelated. This is the <t k="avalanche">avalanche effect</t>. You cannot "slightly edit" an <t k="object">object</t>. Any edit creates a new object.</p>
   </div>
-  <div class="card" style="display:flex;flex-direction:column;gap:12px">
-    <h3>Try the fingerprint yourself</h3>
-    <p class="small muted">Git hashes the text <code>blob &lt;size&gt;\0</code> followed by the file bytes. This page does exactly that, so the result equals <code>git hash-object</code>. Type anything.</p>
-    <div>
-      <label for="pg">File content</label>
-      <textarea id="pg" rows="3" spellcheck="false">Hello, Git!</textarea>
-    </div>
-    <div class="hero-actions">
-      <button class="btn" id="pgReset">Reset</button>
+  <div class="model">
+    <h3>Model: the fingerprint of a file</h3>
+    <p class="small muted">Git hashes <code>blob &lt;size&gt;\0</code> followed by the file bytes. This page does exactly that, so the result equals <code>git hash-object</code>.</p>
+    <div><label for="pg">File content</label><textarea id="pg" rows="2" spellcheck="false"></textarea></div>
+    <div class="ctl">
+      <button class="btn" id="pgReset">Original text</button>
       <button class="btn" id="pgOne">Change one character</button>
       <button class="btn" id="pgNl">Add a newline</button>
     </div>
     <div class="stored" id="pgStored"></div>
-    <div class="hashline" id="pgHash"></div>
-    <p class="small" id="pgDiff"></p>
-    <p class="note">This is the <t k="avalanche">avalanche effect</t>: similar inputs give unrelated IDs, so you cannot "slightly edit" an object. Any edit creates a new object.</p>
+    <div><label>ID of the original text <code>Hello, Git!</code></label><div class="hashline" id="pgBase"></div></div>
+    <div><label>ID of the text above (red = differs)</label><div class="hashline" id="pgHash"></div></div>
+    <div class="readout" id="pgDiff" aria-live="polite"></div>
   </div>
-  <div class="stepper" id="st1"></div>
 </section>
 
-<!-- ============ 2 CHAIN ============ -->
-<section id="s2">
-  <p class="eyebrow">Part 2 of 4</p>
-  <h2>Commit IDs form a chain, like a blockchain without the mining</h2>
-  <p class="intro">A <t k="commit">commit</t> contains its <t k="parent">parent's</t> ID as text. So the commit's own ID depends on every commit before it. Change anything in the past and all IDs after it change. Git history is a <t k="dag">DAG</t> of these links; with a single branch it looks like a chain. Unlike a blockchain there is no consensus or proof of work: the chain only detects change, it does not stop anyone from building a new one.</p>
-  <div class="card" style="display:flex;flex-direction:column;gap:12px">
-    <div class="row2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+<!-- 2 OBJECTS -->
+<section class="frame" data-title="Blobs, trees, commits, refs">
+  <div class="prose">
+    <p class="eyebrow">1 · Storage</p>
+    <h2>Four kinds of thing, built from the leaves up</h2>
+    <p>A <t k="blob">blob</t> is the bytes of one file, with no name and no folder. A <t k="tree">tree</t> is a folder listing: each line gives a name and the ID of a blob or subtree. Rename a file and only the tree changes.</p>
+    <p>A <t k="commit">commit</t> stores one top-level tree, its <t k="parent">parent</t>, author, time and message. It stores no diff. A <t k="branch">branch</t> is a <t k="ref">ref</t>: a tiny file holding one commit ID, and the only part you can change in place.</p>
+  </div>
+  <div class="model">
+    <h3>Model: one branch, two commits, as Git stores them</h3>
+    <div class="ctl" id="objf" role="group" aria-label="Highlight a kind"></div>
+    <div class="two">
+      <div class="orows" id="objs"></div>
+      <div><div class="detail" id="detail"></div></div>
+    </div>
+    <div class="readout" id="detailNote" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 3 CHAIN -->
+<section class="frame" data-title="The hash chain">
+  <div class="prose">
+    <p class="eyebrow">2 · Hash chain</p>
+    <h2>Commit IDs form a chain, like a blockchain without the mining</h2>
+    <p>A commit contains its parent's ID as text, so its own ID depends on every commit before it. Change anything in the past and all later IDs change. History is a <t k="dag">DAG</t>; with one branch it looks like a chain.</p>
+    <p>Unlike a blockchain there is no consensus or proof of work. The chain only detects change. It does not stop anyone from building a new one.</p>
+  </div>
+  <div class="model">
+    <h3>Model: edit one commit message</h3>
+    <div class="two">
       <div><label for="cSel">Edit the message of</label>
-        <select id="cSel"><option value="0">C1</option><option value="1">C2</option><option value="2">C3</option><option value="3" selected>C4</option></select></div>
+        <select id="cSel"><option value="0">C1</option><option value="1" selected>C2</option><option value="2">C3</option><option value="3">C4</option></select></div>
       <div><label for="cMsg">New message</label><input type="text" id="cMsg"></div>
-      <div><label for="drop">Or rewrite the content</label>
-        <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;margin:0;padding-top:6px"><input type="checkbox" id="drop" style="width:auto"> remove <code>logo.png</code> from every commit</label></div>
     </div>
-    <div class="hero-actions"><button class="btn" id="cReset">Reset</button></div>
+    <div class="ctl"><button class="btn" id="cReset">Reset</button></div>
     <div class="chain" id="chain"></div>
-    <div class="sumline" id="sum"></div>
-    <div id="oldchain"></div>
+    <div class="readout" id="sum" aria-live="polite"></div>
   </div>
-  <div class="stepper" id="st2"></div>
 </section>
 
-<!-- ============ 3 REVERT ============ -->
-<section id="s3">
-  <p class="eyebrow">Part 3 of 4</p>
-  <h2>Why a revert does not remove anything</h2>
-  <p class="intro"><code>git revert</code> is a normal commit that applies the opposite change. History is append-only, so the old commits and their <t k="blob">blobs</t> stay. As long as a <t k="ref">ref</t> can <t k="reachable">reach</t> an object by following parent, tree and blob links, Git keeps it and every <t k="clone">clone</t> downloads it.</p>
-  <div class="card" style="display:flex;flex-direction:column;gap:12px">
-    <div class="scroll" id="scene3"></div>
-    <div class="term2" id="term3" hidden></div>
+<!-- 4 REWRITE -->
+<section class="frame" data-title="Rewriting content">
+  <div class="prose">
+    <p class="eyebrow">2 · Hash chain</p>
+    <h2>Dropping a file is the same cascade</h2>
+    <p>Remove <code>logo.png</code> from every commit. The trees change, so commit IDs change from C2 on. C2 now has the same tree as C1, an empty commit. Tools like <t k="filterrepo">filter-repo</t> do this at scale and skip the empty ones.</p>
+    <p>The old commits are not edited. A second chain is built next to them, and <t k="branch">main</t> keeps pointing at the old one until you move it. After the move the old commits are <t k="unreachable">unreachable</t> but still stored.</p>
   </div>
-  <div class="stepper" id="st3"></div>
+  <div class="model">
+    <h3>Model: remove logo.png from every commit</h3>
+    <div class="ctl"><button class="btn" id="drop" aria-pressed="true">Remove logo.png: on</button></div>
+    <div class="chain" id="chain2"></div>
+    <div class="readout" id="sum2" aria-live="polite"></div>
+    <p class="ghost" id="oldchain"></p>
+  </div>
 </section>
 
-<!-- ============ 4 REMOVE ============ -->
-<section id="s4">
-  <p class="eyebrow">Part 4 of 4</p>
-  <h2>How to really remove a blob from history</h2>
-  <p class="intro">You have to make the blob <t k="unreachable">unreachable</t> everywhere, then let <t k="gc">garbage collection</t> delete it everywhere. Making it unreachable means new commits without it (new IDs from the first affected commit onward). Everyone and everything holding the old chain must be dealt with, or it comes back.</p>
-
-  <div class="card">
-    <h3 style="margin-bottom:8px">Pick the tool</h3>
-    <div class="scroll"><table>
-      <thead><tr><th>Situation</th><th>Tool</th><th>Removes the data?</th></tr></thead>
-      <tbody>
-        <tr><td>Undo a change but keep history</td><td><code>git revert</code></td><td>No. Adds a commit.</td></tr>
-        <tr class="me"><td>One bad commit near the tip (the common case)</td><td>Rebuild the branch from the last good commit in a <t k="worktree">worktree</t>, or <code>git rebase --onto</code></td><td>Yes, after force push and cleanup</td></tr>
-        <tr><td>One bad commit in the middle, with merges</td><td><code>git rebase -i --rebase-merges</code>, mark <code>drop</code></td><td>Yes, after force push and cleanup</td></tr>
-        <tr><td>A path in many commits, or a secret</td><td><t k="filterrepo">git filter-repo</t> <code>--path X --invert-paths</code></td><td>Yes, after force push and cleanup</td></tr>
-        <tr><td>Big files by size or name</td><td><t k="bfg">BFG Repo-Cleaner</t></td><td>Yes, after force push and cleanup</td></tr>
-      </tbody>
-    </table></div>
+<!-- 5 REVERT -->
+<section class="frame" data-title="Why a revert keeps data">
+  <div class="prose">
+    <p class="eyebrow">3 · Revert</p>
+    <h2>A revert adds a commit; it removes nothing</h2>
+    <p><code>git revert</code> is a normal commit that applies the opposite change. History is append-only, so the old commits and their blobs stay. While a ref can <t k="reachable">reach</t> an object by following parent, tree and blob links, Git keeps it.</p>
+    <p>Every <t k="clone">clone</t> downloads it. CI caches, forks and backups got it too, and a revert cannot reach into those. To cut the blob out, C2 must change, so C2, C3 and R get new IDs. That is a history rewrite.</p>
   </div>
+  <div class="model">
+    <h3>Model: logo.png before and after <t k="revert">git revert</t></h3>
+    <div class="ctl" id="s3btn" role="group" aria-label="Scene"></div>
+    <svg id="scene3" viewBox="0 0 740 350" role="img" aria-label="Commit chain with the logo blob"></svg>
+    <div class="panes" id="term3"></div>
+    <div class="readout" id="s3out" aria-live="polite"></div>
+  </div>
+</section>
 
-  <div class="card" style="display:flex;flex-direction:column;gap:12px">
-    <h3>Who holds the old data? (example hashes)</h3>
-    <div id="chains" style="display:flex;flex-direction:column;gap:10px"></div>
+<!-- 6 TOOLS -->
+<section class="frame" data-title="Picking the tool">
+  <div class="prose">
+    <p class="eyebrow">4 · Removing a blob</p>
+    <h2>Making it unreachable, then deleting it everywhere</h2>
+    <p>To really remove a blob, make it <t k="unreachable">unreachable</t> everywhere, then let <t k="gc">garbage collection</t> delete it everywhere. Making it unreachable means new commits without it, with new IDs from the first affected commit onward.</p>
+    <p>Everyone and everything holding the old chain must be dealt with, or it comes back. The right tool depends on how far the data spreads.</p>
+  </div>
+  <div class="model">
+    <h3>Model: pick the situation</h3>
+    <div class="opts" id="toolOpts"></div>
+    <div class="readout" id="toolOut" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 7 HOLDERS -->
+<section class="frame" data-title="Who holds the old data">
+  <div class="prose">
+    <p class="eyebrow">4 · Removing a blob</p>
+    <h2>A force push moves the branch, not the data</h2>
+    <p>Your repository, the server and every teammate's clone each hold the old chain. Rewriting locally leaves the old commits beside the new ones. A <t k="forcepush">force push</t> moves the server's branch, but old objects stay in storage while <t k="mrrefs">merge request refs</t>, forks and caches reference them.</p>
+    <p>One stale clone pushing the old branch puts the old chain back. So tell everyone first, and verify from a fresh clone after.</p>
+  </div>
+  <div class="model">
+    <h3>Model: the rewrite, step by step (example hashes)</h3>
+    <div class="ctl" id="s4btn" role="group" aria-label="Step"></div>
+    <div id="chains" style="display:flex;flex-direction:column;gap:6px"></div>
     <div class="loc" id="loc"></div>
-    <div id="s4warn"></div>
+    <div class="readout" id="s4out" aria-live="polite"></div>
   </div>
-  <div class="stepper" id="st4"></div>
-
-  <div class="card" style="display:flex;flex-direction:column;gap:10px">
-    <h3>How an abandoned object finally disappears</h3>
-    <div class="life">
-      <div><b>1 Reachable</b><span>A ref still leads to it. Kept, and sent on every clone.</span></div>
-      <div><b>2 Unreachable, remembered</b><span>No branch leads to it, but a <t k="reflog">reflog</t> entry, a <t k="mrrefs">merge request ref</t>, a fork or a stale clone does. Still kept.</span></div>
-      <div><b>3 Unreachable, in grace period</b><span>Nothing refers to it. <t k="gc">gc</t> waits 2 weeks by default before deleting.</span></div>
-      <div><b>4 Pruned</b><span>Deleted by <t k="prune">prune</t>. Only now is the data really gone from that copy.</span></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>The runbook</h3>
-    <ol class="run" style="margin-top:12px">
-      <li><div><b>Back up and warn the team.</b> <span class="muted">A <t k="mirror">mirror clone</t> keeps every ref, so you can undo.</span>
-        <div class="cmd"><pre>git clone --mirror &lt;remote-url&gt; repo-backup.git</pre></div></div></li>
-      <li><div><b>Find the last good commit.</b> <span class="muted">Here: <code>b376874a5f</code>, the commit just before the PNG merge.</span>
-        <div class="cmd"><pre>git fetch &amp;&amp; git log --graph --format='%h %p | %an | %s' -n 12 origin/development</pre></div></div></li>
-      <li><div><b>Build the clean history.</b> <span class="muted">One way: start at the last good commit, re-create the merge. The new merge gets a new ID because its parent differs.</span>
-        <div class="cmd"><pre>git worktree add ~/rewrite-wt -b dev-rewrite b376874a5f
-cd ~/rewrite-wt
-git merge --no-ff 883493421f -m "Merge branch 'feature-x' into 'development'"
-git diff --stat HEAD origin/development   # should list only the dropped commit's files</pre></div>
-        <span class="muted">For a file spread over many commits, run this in a fresh clone instead:</span>
-        <div class="cmd"><pre>git filter-repo --path path/to/file.png --invert-paths</pre></div></div></li>
-      <li><div><b>Publish with a lease.</b> <span class="muted">Needs "allowed to force push" on the protected branch, switched on only for this step. <t k="lease">force-with-lease</t> refuses if someone pushed meanwhile.</span>
-        <div class="cmd"><pre>git push --force-with-lease origin dev-rewrite:development</pre></div></div></li>
-      <li><div><b>Purge the old objects, locally and on the server.</b> <span class="muted">Locally, expire the reflog and prune. On GitLab, use the repository cleanup under Settings, Repository, Maintenance (it takes the object map that filter-repo writes) and ask an admin to run housekeeping. Menu names are from memory, not checked against your instance.</span>
-        <div class="cmd"><pre>git reflog expire --expire=now --all
-git gc --prune=now</pre></div></div></li>
-      <li><div><b>Realign everyone.</b> <span class="muted">Teammates reset or re-clone; open branches get replayed onto the new base.</span>
-        <div class="cmd"><pre>git fetch origin
-git checkout development &amp;&amp; git reset --hard origin/development
-git rebase --onto origin/development &lt;old-tip&gt; my-branch</pre></div></div></li>
-      <li><div><b>Verify from a fresh clone.</b> <span class="muted">No output means the path is gone from every reachable commit.</span>
-        <div class="cmd"><pre>git clone &lt;remote-url&gt; verify &amp;&amp; cd verify
-git rev-list --objects --all | grep file.png</pre></div></div></li>
-    </ol>
-  </div>
-  <div class="callout bad"><b>If the blob held a secret, deletion is not enough.</b> Forks, CI caches, mirrors and every earlier clone may already hold a copy. Treat the secret as leaked and rotate it.</div>
 </section>
 
-<p class="note">Illustration notes: the commits and files in parts 1 to 3 are invented, but every ID shown is a real SHA-1 computed in your browser, using the same byte layout as Git. Part 4 uses example commit IDs. GitLab behavior in part 4 is described from general knowledge and not verified against a real server.</p>
-</div>
+<!-- 8 LIFECYCLE -->
+<section class="frame" data-title="How data disappears">
+  <div class="prose">
+    <p class="eyebrow">4 · Removing a blob</p>
+    <h2>How an abandoned object finally disappears</h2>
+    <p>Reachable objects are kept and sent on every clone. An unreachable one may still be held by a <t k="reflog">reflog</t> entry, a merge request ref, a <t k="fork">fork</t> or a stale clone.</p>
+    <p>Once nothing refers to it, <t k="gc">gc</t> waits 2 weeks by default before deleting. <t k="prune">Prune</t> removes it. Only then is the data gone from that copy.</p>
+  </div>
+  <div class="model">
+    <h3>Model: one object in one copy of the repository</h3>
+    <div class="ctl" id="lifeCtl" role="group" aria-label="Conditions"></div>
+    <div class="life" id="life"></div>
+    <div class="readout" id="lifeOut" aria-live="polite"></div>
+  </div>
+</section>
 
-<div id="tourBar" hidden><span id="tourTxt"></span><button class="btn" id="tourSkip">Skip section</button><button class="btn" id="tourStop">Stop</button></div>
+<!-- 9 RUNBOOK -->
+<section class="frame" data-title="The runbook">
+  <div class="prose">
+    <p class="eyebrow">4 · Removing a blob</p>
+    <h2>The runbook, in seven steps</h2>
+    <p>Back up, find the last good commit, build the clean history, publish with a lease, purge old objects, realign everyone, and verify from a fresh clone.</p>
+    <div class="callout"><b>If the blob held a secret, deletion is not enough.</b> Forks, CI caches, mirrors and every earlier clone may already hold a copy. Treat the secret as leaked and rotate it.</div>
+    <p class="note">GitLab menu names in step 5 are described from general knowledge, not checked against a real server. Commit IDs are examples.</p>
+  </div>
+  <div class="model">
+    <h3>Model: choose a step</h3>
+    <div class="ctl" id="runBtn" role="group" aria-label="Runbook step"></div>
+    <div><strong id="runTitle"></strong><p class="small muted" id="runText" style="margin-top:2px"></p></div>
+    <div class="cmd" id="runCmd"><pre></pre><button class="btn copy" id="copyBtn">Copy</button></div>
+    <div class="readout" id="runOut">Use the numbered buttons.</div>
+  </div>
+</section>
+
+<!-- 10 SUMMARY -->
+<section class="frame one" data-title="Summary">
+  <div class="prose">
+    <p class="eyebrow">Summary</p>
+    <h2>Six ideas to keep</h2>
+    <div class="cards">
+      <div class="card"><b>Named by content</b><span>The ID of an object is the SHA-1 of its content. Change a byte, get a new object.</span></div>
+      <div class="card"><b>Four object kinds</b><span>Blob, tree, commit and ref. Only refs change in place.</span></div>
+      <div class="card"><b>IDs chain</b><span>A commit holds its parent's ID, so changing the past changes every later ID.</span></div>
+      <div class="card"><b>Revert only adds</b><span>The old commits and blobs stay reachable, and every clone has them.</span></div>
+      <div class="card"><b>Rewrite, then purge</b><span>Make the blob unreachable everywhere, then gc and prune everywhere.</span></div>
+      <div class="card"><b>Old copies bring it back</b><span>Realign every clone. If it was a secret, rotate it.</span></div>
+    </div>
+    <p class="note">Illustration notes: the commits and files in the models are invented, but every ID shown in frames 1 to 5 is a real SHA-1 computed in your browser with Git's byte layout. Frames 7 to 9 use example commit IDs. GitLab behavior is described from general knowledge and not verified.</p>
+  </div>
+</section>
+
+</main>
+<div id="bot">
+  <button class="btn" id="prev">Back</button>
+  <div id="count" aria-live="polite"></div>
+  <button class="btn primary" id="next">Next</button>
+</div>
 
 <script>
 (function () {
-const enc = new TextEncoder();
-function cat(...a) { let n = 0; a.forEach(x => n += x.length); const o = new Uint8Array(n); let p = 0; a.forEach(x => { o.set(x, p); p += x.length; }); return o; }
-function hex(u) { return Array.from(u, b => b.toString(16).padStart(2, "0")).join(""); }
-function unhex(h) { const o = new Uint8Array(h.length / 2); for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; }
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+var sh = function (id) { return id.slice(0, 7); };
+
+/* ---------- SHA-1 and git objects ---------- */
+var enc = new TextEncoder();
+function cat() { var a = arguments, n = 0, i; for (i = 0; i < a.length; i++) n += a[i].length; var o = new Uint8Array(n), p = 0; for (i = 0; i < a.length; i++) { o.set(a[i], p); p += a[i].length; } return o; }
+function hex(u) { return Array.from(u, function (b) { return b.toString(16).padStart(2, "0"); }).join(""); }
+function unhex(h) { var o = new Uint8Array(h.length / 2); for (var i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; }
 function sha1(m) {
-  const l = m.length, p = new Uint8Array(((l + 9 + 63) >> 6) << 6);
-  p.set(m); p[l] = 0x80;
-  const dv = new DataView(p.buffer);
-  dv.setUint32(p.length - 8, Math.floor(l / 0x20000000));
-  dv.setUint32(p.length - 4, (l << 3) >>> 0);
-  let h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
-  const w = new Uint32Array(80);
-  for (let o = 0; o < p.length; o += 64) {
-    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
-    for (let i = 16; i < 80; i++) { const x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]; w[i] = (x << 1) | (x >>> 31); }
-    let a = h0, b = h1, c = h2, d = h3, e = h4;
-    for (let i = 0; i < 80; i++) {
-      let f, k;
+  var l = m.length, p = new Uint8Array(((l + 9 + 63) >> 6) << 6); p.set(m); p[l] = 0x80;
+  var dv = new DataView(p.buffer);
+  dv.setUint32(p.length - 8, Math.floor(l / 0x20000000)); dv.setUint32(p.length - 4, (l << 3) >>> 0);
+  var h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0, w = new Uint32Array(80);
+  for (var o = 0; o < p.length; o += 64) {
+    var i;
+    for (i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (i = 16; i < 80; i++) { var x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]; w[i] = (x << 1) | (x >>> 31); }
+    var a = h0, b = h1, c = h2, d = h3, e = h4;
+    for (i = 0; i < 80; i++) {
+      var f, k;
       if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; }
       else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
       else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
       else { f = b ^ c ^ d; k = 0xCA62C1D6; }
-      const t = (((a << 5) | (a >>> 27)) + f + e + k + w[i]) >>> 0;
+      var t = (((a << 5) | (a >>> 27)) + f + e + k + w[i]) >>> 0;
       e = d; d = c; c = (b << 30) | (b >>> 2); b = a; a = t;
     }
     h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
   }
-  const out = new Uint8Array(20), ov = new DataView(out.buffer);
-  [h0, h1, h2, h3, h4].forEach((v, i) => ov.setUint32(i * 4, v));
+  var out = new Uint8Array(20), ov = new DataView(out.buffer);
+  [h0, h1, h2, h3, h4].forEach(function (v, i) { ov.setUint32(i * 4, v); });
   return out;
 }
 function gitId(type, body) { return hex(sha1(cat(enc.encode(type + " " + body.length + "\0"), body))); }
-function mkBlob(str) { const body = enc.encode(str); return { type: "blob", text: str, body, id: gitId("blob", body) }; }
+function mkBlob(str) { var body = enc.encode(str); return { text: str, body: body, id: gitId("blob", body) }; }
 function mkTree(entries) {
-  const es = entries.slice().sort((a, b) => (a.name < b.name ? -1 : 1));
-  const body = cat(...es.map(e => cat(enc.encode("100644 " + e.name + "\0"), unhex(e.id))));
-  return { type: "tree", entries: es, body, id: gitId("tree", body) };
+  var es = entries.slice().sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+  var body = cat.apply(null, es.map(function (e) { return cat(enc.encode("100644 " + e.name + "\0"), unhex(e.id)); }));
+  return { entries: es, body: body, id: gitId("tree", body) };
 }
 function mkCommit(o) {
-  const text = "tree " + o.tree + "\n" + (o.parent ? "parent " + o.parent + "\n" : "") +
-    "author " + o.author + " " + o.ts + " +0000\ncommitter " + o.author + " " + o.ts + " +0000\n\n" + o.msg + "\n";
-  const body = enc.encode(text);
-  return { type: "commit", text, body, id: gitId("commit", body) };
+  var text = "tree " + o.tree + "\n" + (o.parent ? "parent " + o.parent + "\n" : "") + "author " + o.author + " " + o.ts + " +0000\ncommitter " + o.author + " " + o.ts + " +0000\n\n" + o.msg + "\n";
+  var body = enc.encode(text);
+  return { text: text, body: body, id: gitId("commit", body) };
 }
 
-
-var $ = function (s, r) { return (r || document).querySelector(s); };
-var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-var sh = function (id) { return id.slice(0, 7); };
-var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-var reduced = false;
-try { reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
-
-/* ---------- glossary ---------- */
+/* ---------- glossary and tooltips ---------- */
 var GL = {
   blob: ["Blob", "Binary large object. Git's name for the stored bytes of one file. It has no file name and no path, only content. Identical bytes share one blob."],
   tree: ["Tree", "A directory listing. Each entry is a name, a mode and the ID of a blob (file) or another tree (subfolder)."],
   commit: ["Commit", "A snapshot plus metadata: the ID of one top-level tree, the ID of the parent commit, author, time and message."],
   object: ["Object", "Anything Git stores: blob, tree, commit or annotated tag. Each is saved under the SHA-1 of its own content."],
-  odb: ["Object database", "The folder <code>.git/objects</code>. A key-value store: the key is the SHA-1 ID, the value is the zlib-compressed object. Objects are loose files at first and get bundled into packfiles later."],
-  sha1: ["SHA-1", "A hash function that turns any input into 160 bits, written as 40 hex characters. Git uses it to name objects. Git is moving to SHA-256, the idea is the same."],
+  odb: ["Object database", "The folder .git/objects. A key-value store: the key is the SHA-1 ID, the value is the compressed object."],
+  sha1: ["SHA-1", "A hash function that turns any input into 160 bits, written as 40 hex characters. Git uses it to name objects."],
   hash: ["Hash", "A fixed-size fingerprint computed from content. Same content, same hash. You cannot rebuild the content from the hash."],
   "content-addressed": ["Content-addressed", "Storage where an item's address is computed from the item itself. If the content changes, the address changes."],
-  ref: ["Ref", "A named pointer: a tiny file holding one commit ID. Branches (<code>refs/heads/main</code>) and tags (<code>refs/tags/v1</code>) are refs. Refs are the only mutable part of a repository."],
+  ref: ["Ref", "A named pointer: a tiny file holding one commit ID. Branches and tags are refs. Refs are the only mutable part of a repository."],
   branch: ["Branch", "A movable ref. Committing moves it forward. It holds no history itself; history is the chain of commits behind it."],
-  parent: ["Parent", "The commit before this one. Its ID is written inside the child commit's text, which is what links the chain. A merge commit has two parents."],
+  parent: ["Parent", "The commit before this one. Its ID is written inside the child commit's text, which is what links the chain."],
   dag: ["DAG", "Directed acyclic graph: arrows go one way (child to parent) and never loop. Git history is a DAG of commits."],
   reachable: ["Reachable", "You can get to the object by starting at a ref and following parent, tree and blob links. Reachable objects are kept, and clone or fetch sends them."],
   unreachable: ["Unreachable", "No ref and no reflog entry leads to it. Git deletes such objects only when garbage collection runs and they are older than the grace period."],
-  reflog: ["Reflog", "A local journal of where each ref and HEAD used to point. It keeps old commits alive after a rewrite. Entries expire after 90 days (30 if unreachable) by default."],
-  gc: ["Garbage collection", "<code>git gc</code> packs loose objects and deletes unreachable ones older than <code>gc.pruneExpire</code> (2 weeks by default)."],
-  prune: ["Prune", "Delete unreachable objects. <code>git gc --prune=now</code> skips the grace period."],
+  reflog: ["Reflog", "A local journal of where each ref and HEAD used to point. It keeps old commits alive after a rewrite until its entries expire."],
+  gc: ["Garbage collection", "git gc packs loose objects and deletes unreachable ones older than the grace period (2 weeks by default)."],
+  prune: ["Prune", "Delete unreachable objects. git gc --prune=now skips the grace period."],
   clone: ["Clone / fetch", "Download every object reachable from the requested refs, including old versions of every file in history."],
-  revert: ["Revert", "<code>git revert X</code> makes a new commit that applies the opposite of X. X stays in history."],
-  rewrite: ["History rewrite", "Making new commits to replace old ones. Old commits are not edited (they cannot be); they are abandoned, and the branch is moved to the new ones."],
+  revert: ["Revert", "git revert X makes a new commit that applies the opposite of X. X stays in history."],
+  rewrite: ["History rewrite", "Making new commits to replace old ones. Old commits are not edited; they are abandoned, and the branch is moved to the new ones."],
   worktree: ["Worktree", "A second working directory attached to the same repository. Lets you build the new branch without touching your main checkout."],
-  filterrepo: ["git filter-repo", "The tool Git's own docs recommend for bulk history rewriting, for example dropping a path from every commit. It also writes a map of old to new commit IDs."],
+  filterrepo: ["git filter-repo", "A tool for bulk history rewriting, for example dropping a path from every commit. It also writes a map of old to new commit IDs."],
   bfg: ["BFG Repo-Cleaner", "A Java tool that deletes files or large blobs from all of history. Simpler than filter-repo, with fewer options."],
   lease: ["force-with-lease", "A safer force push. It refuses if the remote branch moved since you last fetched, so it will not overwrite a colleague's new commit."],
-  mrrefs: ["Merge request refs", "GitLab keeps hidden refs such as <code>refs/merge-requests/12/head</code>. They keep old commits reachable on the server even after the branch is rewritten."],
-  mirror: ["Mirror clone", "<code>git clone --mirror</code> copies every ref into a bare repository. A complete backup before a risky rewrite."],
+  forcepush: ["Force push", "A push that moves a remote branch to a commit that is not a descendant of its current one. It discards the branch's old position."],
+  mrrefs: ["Merge request refs", "GitLab keeps hidden refs such as refs/merge-requests/12/head. They keep old commits reachable on the server even after the branch is rewritten."],
+  mirror: ["Mirror clone", "git clone --mirror copies every ref into a bare repository. A complete backup before a risky rewrite."],
   avalanche: ["Avalanche effect", "A tiny change in the input flips about half of the output bits. Similar inputs have unrelated hashes."],
-  tag: ["Tag", "A ref that names a commit permanently, usually a release."]
+  fork: ["Fork", "A server-side copy of a repository. It holds its own copy of every object it had when copied."],
+  rebase: ["Rebase --onto", "Replays your commits on top of a different base commit. Used to move a branch off the old history onto the new."],
+  housekeeping: ["Housekeeping", "A server-side maintenance run that packs objects and removes unreferenced ones."]
 };
 function decorate(root) {
-  $$("t:not([data-d])", root).forEach(function (el) {
-    el.dataset.d = "1"; el.classList.add("term"); el.tabIndex = 0; el.setAttribute("role", "button");
-    el.dataset.k = (el.getAttribute("k") || el.textContent).toLowerCase().trim();
+  $$("t", root).forEach(function (el) {
+    var k = (el.getAttribute("k") || el.textContent).toLowerCase().trim(), g = GL[k];
+    var s = document.createElement("span");
+    s.className = "t"; s.dataset.k = k; s.tabIndex = 0; s.innerHTML = el.innerHTML;
+    if (g) s.setAttribute("aria-label", el.textContent + ": " + g[1]);
+    el.parentNode.replaceChild(s, el);
   });
 }
 var tip = $("#tip"), tipEl = null, locked = false;
 function place() {
   if (!tipEl) return;
   var r = tipEl.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
-  var x = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
-  var y = r.top - th - 8; if (y < 8) y = r.bottom + 8;
-  tip.style.left = x + "px"; tip.style.top = y + "px";
+  tip.style.left = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)) + "px";
+  var y = r.top - th - 8; if (y < 8) y = r.bottom + 8; tip.style.top = y + "px";
 }
-function showTip(el) {
-  var g = GL[el.dataset.k]; if (!g) return;
-  tip.innerHTML = "<strong>" + g[0] + "</strong>" + g[1]; tip.hidden = false; tipEl = el; place();
-}
+function showTip(el) { var g = GL[el.dataset.k]; if (!g) return; tip.innerHTML = "<strong>" + g[0] + "</strong>" + esc(g[1]); tip.hidden = false; tipEl = el; place(); }
 function hideTip() { tip.hidden = true; tipEl = null; locked = false; }
-document.addEventListener("mouseover", function (e) { var t = e.target.closest && e.target.closest(".term"); if (t && !locked) showTip(t); });
-document.addEventListener("mouseout", function (e) { var t = e.target.closest && e.target.closest(".term"); if (t && !locked) hideTip(); });
-document.addEventListener("focusin", function (e) { var t = e.target.closest && e.target.closest(".term"); if (t) showTip(t); });
-document.addEventListener("focusout", function (e) { if (!locked) hideTip(); });
-document.addEventListener("click", function (e) {
-  var t = e.target.closest && e.target.closest(".term");
-  if (t) { locked = true; showTip(t); } else if (!tip.hidden) { hideTip(); }
-});
+document.addEventListener("mouseover", function (e) { var t = e.target.closest && e.target.closest(".t"); if (t && !locked) showTip(t); });
+document.addEventListener("mouseout", function (e) { var t = e.target.closest && e.target.closest(".t"); if (t && !locked) hideTip(); });
+document.addEventListener("focusin", function (e) { var t = e.target.closest && e.target.closest(".t"); if (t) showTip(t); });
+document.addEventListener("focusout", function () { if (!locked) hideTip(); });
+document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest(".t"); if (t) { locked = true; showTip(t); } else if (!tip.hidden) hideTip(); });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") hideTip(); });
-window.addEventListener("scroll", function () { if (!tip.hidden) place(); }, true);
+window.addEventListener("scroll", hideTip, true);
 
-/* ---------- demo data (real SHA-1, invented content) ---------- */
+/* ---------- demo data ---------- */
 var AUTHOR = "dev <dev@example.com>";
 var F = { readme1: mkBlob("# demo\n"), readme2: mkBlob("# demo app\n"), logo: mkBlob("PNG-pretend-bytes\n"), app: mkBlob("print('hi')\n") };
 var BASE = [
@@ -474,282 +497,277 @@ var MSG0 = ["Initial commit", "Add logo.png", "Fix README title", "Add app.py"];
 function buildChain(msgs, dropLogo) {
   var parent = null;
   return BASE.map(function (c, i) {
-    var files = c.files.filter(function (f) { return !(dropLogo && f[0] === "logo.png"); })
-      .map(function (f) { return { name: f[0], id: F[f[1]].id, blob: F[f[1]] }; });
-    var t = mkTree(files);
-    var cm = mkCommit({ tree: t.id, parent: parent, author: AUTHOR, ts: 1760000000 + i * 3600, msg: msgs[i] });
+    var files = c.files.filter(function (f) { return !(dropLogo && f[0] === "logo.png"); }).map(function (f) { return { name: f[0], id: F[f[1]].id, blob: F[f[1]] }; });
+    var t = mkTree(files), cm = mkCommit({ tree: t.id, parent: parent, author: AUTHOR, ts: 1760000000 + i * 3600, msg: msgs[i] });
     var o = { label: c.label, msg: msgs[i], files: files, tree: t, treeId: t.id, parent: parent, id: cm.id, commit: cm };
     parent = cm.id; return o;
   });
 }
 var chain0 = buildChain(MSG0, false);
 
-/* ---------- generic stepper ---------- */
-var steppers = [];
-function makeStepper(id, steps, apply, onEnd) {
-  var root = $("#" + id);
-  root.innerHTML =
-    '<div class="st-bar"><button class="btn primary st-play">Show me</button><button class="btn st-prev">Back</button>' +
-    '<button class="btn st-next">Next</button><span class="st-count note"></span><span class="st-dots"></span></div>' +
-    '<div aria-live="polite"><strong class="st-title"></strong><p class="st-text"></p></div>';
-  var i = -1, timer = null, playing = false;
-  var dots = $(".st-dots", root);
-  steps.forEach(function (s, n) {
-    var d = document.createElement("button"); d.className = "st-dot"; d.setAttribute("aria-label", "Step " + (n + 1));
-    d.onclick = function () { stop(); go(n); }; dots.appendChild(d);
-  });
-  function go(n) {
-    i = Math.max(0, Math.min(steps.length - 1, n));
-    apply(i, steps[i]);
-    $(".st-title", root).textContent = steps[i].title;
-    $(".st-text", root).innerHTML = steps[i].text; decorate(root);
-    $(".st-count", root).textContent = "Step " + (i + 1) + " of " + steps.length;
-    $$(".st-dot", root).forEach(function (d, k) { d.classList.toggle("on", k === i); d.classList.toggle("done", k < i); });
-    $(".st-prev", root).disabled = i === 0; $(".st-next", root).disabled = i === steps.length - 1;
-    label();
-  }
-  function label() { $(".st-play", root).textContent = playing ? "Pause" : (i > 0 && i < steps.length - 1 ? "Resume" : "Show me"); }
-  function tick() {
-    if (!playing) return;
-    if (i >= steps.length - 1) { playing = false; label(); if (onEnd) onEnd(); return; }
-    go(i + 1); timer = setTimeout(tick, 5200);
-  }
-  function play(fromStart) {
-    clearTimeout(timer); playing = true;
-    if (fromStart || i < 0 || i >= steps.length - 1) go(0); else label();
-    label(); timer = setTimeout(tick, 5200);
-  }
-  function stop() { playing = false; clearTimeout(timer); label(); }
-  $(".st-play", root).onclick = function () { if (playing) stop(); else play(false); };
-  $(".st-prev", root).onclick = function () { stop(); go(i - 1); };
-  $(".st-next", root).onclick = function () { stop(); go(i + 1); };
-  var api = { play: play, stop: stop, go: go };
-  steppers.push(api); go(0); return api;
-}
-
-/* ================= PART 1 ================= */
-var rows1 = [], sel1 = 0;
-(function buildRows() {
-  var c2 = chain0[1], c1 = chain0[0];
-  rows1.push({ d: 0, type: "ref", id: c2.id, name: "refs/heads/main", note: "branch", raw: "$ cat .git/refs/heads/main\n" + c2.id, why: "A ref is just a text file with one commit ID in it." });
-  function commitRows(c, d) {
-    rows1.push({ d: d, type: "commit", id: c.id, name: c.label + ' "' + c.msg + '"', raw: "$ git cat-file -p " + sh(c.id) + "\n" + c.commit.text, why: "Stored as: commit " + c.commit.body.length + "\\0 + the text above. SHA-1 of that = " + sh(c.id) + "." });
-    rows1.push({ d: d + 1, type: "tree", id: c.treeId, name: "tree (the whole folder)", raw: "$ git cat-file -p " + sh(c.treeId) + "\n" + c.tree.entries.map(function (e) { return "100644 blob " + e.id + "\t" + e.name; }).join("\n"), why: "Each line: mode, type, blob ID, file name. Names live in the tree, not in the blob." });
-    c.files.forEach(function (f) {
-      rows1.push({ d: d + 2, type: "blob", id: f.id, name: f.name, raw: "$ git cat-file -p " + sh(f.id) + "\n" + f.blob.text, why: "Stored as: blob " + f.blob.body.length + "\\0 + the bytes above. SHA-1 of that = " + sh(f.id) + "." });
-    });
-  }
-  commitRows(c2, 0);
-  rows1.push({ d: 1, type: "commit", id: c1.id, name: "parent: " + c1.label + ' "' + c1.msg + '"', raw: "$ git cat-file -p " + sh(c1.id) + "\n" + c1.commit.text, why: "Stored as: commit " + c1.commit.body.length + "\\0 + the text above. This is the parent that C2 names." });
-  rows1.push({ d: 2, type: "tree", id: c1.treeId, name: "tree", raw: "$ git cat-file -p " + sh(c1.treeId) + "\n" + c1.tree.entries.map(function (e) { return "100644 blob " + e.id + "\t" + e.name; }).join("\n"), why: "C1's tree lists only README.md." });
-  c1.files.forEach(function (f) {
-    rows1.push({ d: 3, type: "blob", id: f.id, name: f.name, raw: "$ git cat-file -p " + sh(f.id) + "\n" + f.blob.text, why: "Same ID as README.md in C2's tree, so Git stores this blob once." });
-  });
-})();
-var seen1 = {}; rows1.forEach(function (r) { seen1[r.id] = (seen1[r.id] || 0) + 1; });
-function renderRows1() {
-  var h = "";
-  rows1.forEach(function (r, i) {
-    h += '<button class="orow' + (i === sel1 ? " sel" : "") + '" data-i="' + i + '" data-type="' + r.type + '" style="margin-left:' + r.d * 16 + 'px;width:calc(100% - ' + r.d * 16 + 'px)">' +
-      '<span class="chip t-' + r.type + '">' + r.type + '</span><span class="id">' + sh(r.id) + '</span><span class="oname">' + esc(r.name) + '</span>' +
-      (seen1[r.id] > 1 && r.type === "blob" ? '<span class="badge b-acc">reused</span>' : "<span></span>") + "</button>";
-  });
-  $("#objs").innerHTML = h;
-  var r = rows1[sel1];
-  $("#detail").textContent = r.raw; $("#detailNote").textContent = r.why;
-}
-$("#objs").addEventListener("click", function (e) { var b = e.target.closest(".orow"); if (!b) return; sel1 = +b.dataset.i; renderRows1(); });
-renderRows1();
-
-var PG0 = "Hello, Git!", pgBase = mkBlob(PG0).id;
+/* ---------- frame 1: hash ---------- */
+var PG0 = "Hello, Git!", PGDEF = "Hello, Git?", pgBase = mkBlob(PG0).id;
+$("#pgBase").textContent = pgBase;
 function renderPg() {
-  var v = $("#pg").value, b = mkBlob(v), esc2 = v.replace(/\n/g, "\\n");
-  $("#pgStored").textContent = "blob " + b.body.length + "\\0" + esc2;
+  var v = $("#pg").value, b = mkBlob(v);
+  $("#pgStored").textContent = "blob " + b.body.length + "\\0" + v.replace(/\n/g, "\\n");
   var out = "", diff = 0;
   for (var i = 0; i < 40; i++) { var d = b.id[i] !== pgBase[i]; if (d) diff++; out += d ? '<span class="d">' + b.id[i] + "</span>" : b.id[i]; }
   $("#pgHash").innerHTML = out;
-  $("#pgDiff").textContent = v === PG0 ? "This is the starting text. Edit it and watch the characters turn red." :
-    diff + " of 40 characters differ from the ID of the starting text.";
+  $("#pgDiff").textContent = v === PG0 ? "Same text, same ID: 0 of 40 characters differ." : "Text differs from the original, and " + diff + " of 40 ID characters differ. Similar text, unrelated ID.";
 }
-$("#pg").addEventListener("input", renderPg);
+$("#pg").value = PGDEF; $("#pg").addEventListener("input", renderPg);
 $("#pgReset").onclick = function () { $("#pg").value = PG0; renderPg(); };
-$("#pgOne").onclick = function () { $("#pg").value = "Hello, Git?"; renderPg(); };
+$("#pgOne").onclick = function () { $("#pg").value = PGDEF; renderPg(); };
 $("#pgNl").onclick = function () { $("#pg").value = PG0 + "\n"; renderPg(); };
 renderPg();
 
-var hl1 = ["blob", "tree", "commit", "ref", "all"];
-makeStepper("st1", [
-  { title: "Start at the leaves: blobs", text: "A <t k=\"blob\">blob</t> is the bytes of one file, nothing else. No name, no folder. Look at README.md under C1 and C2: it has the same ID in both, so Git stored it <b>once</b>." },
-  { title: "Trees give blobs their names", text: "A <t k=\"tree\">tree</t> is a folder listing. Each line says: this name is this blob (or this subtree). Rename a file and only the tree changes, the blob stays." },
-  { title: "A commit points at one tree", text: "A <t k=\"commit\">commit</t> stores the ID of one top-level tree (the full snapshot), the ID of its parent, the author, a time and a message. It stores no diff; diffs are computed on demand." },
-  { title: "A branch is a tiny movable file", text: "A <t k=\"branch\">branch</t> is a <t k=\"ref\">ref</t>: a file holding one commit ID. This is the only part you can change in place. Everything else is fixed by its own fingerprint." },
-  { title: "Immutable by construction", text: "Change a byte in any object and you get a different object with a different ID. Nothing is ever edited. That one fact explains the next three parts." }
-], function (i) {
-  var k = hl1[i]; $("#objs").dataset.hl = k === "all" ? "" : k;
-  if (k === "all") $("#objs").removeAttribute("data-hl");
-  var idx = rows1.findIndex(function (r) { return r.type === (k === "all" ? "commit" : k); });
-  sel1 = idx < 0 ? 0 : idx; renderRows1();
-}, function () { tourNext(0); });
+/* ---------- frame 2: objects ---------- */
+var rows1 = [], sel1 = 0, flt = "all";
+(function () {
+  var c2 = chain0[1], c1 = chain0[0];
+  function treeRaw(c) { return "$ git cat-file -p " + sh(c.treeId) + "\n" + c.tree.entries.map(function (e) { return "100644 blob " + e.id + "\t" + e.name; }).join("\n"); }
+  rows1.push({ d: 0, type: "ref", id: c2.id, name: "refs/heads/main", raw: "$ cat .git/refs/heads/main\n" + c2.id, why: "A ref is a text file with one commit ID in it. It is the only mutable part." });
+  rows1.push({ d: 1, type: "commit", id: c2.id, name: c2.label + ' "' + c2.msg + '"', raw: "$ git cat-file -p " + sh(c2.id) + "\n" + c2.commit.text, why: "Stored as commit " + c2.commit.body.length + "\\0 plus the text. The SHA-1 of that is " + sh(c2.id) + "." });
+  rows1.push({ d: 2, type: "tree", id: c2.treeId, name: "tree (the whole folder)", raw: treeRaw(c2), why: "Each line is mode, type, blob ID, file name. Names live in the tree, not in the blob." });
+  c2.files.forEach(function (f) { rows1.push({ d: 3, type: "blob", id: f.id, name: f.name, raw: "$ git cat-file -p " + sh(f.id) + "\n" + f.blob.text, why: "Stored as blob " + f.blob.body.length + "\\0 plus the bytes. The SHA-1 of that is " + sh(f.id) + "." }); });
+  rows1.push({ d: 1, type: "commit", id: c1.id, name: "parent: " + c1.label + ' "' + c1.msg + '"', raw: "$ git cat-file -p " + sh(c1.id) + "\n" + c1.commit.text, why: "The parent that C2 names inside its own text." });
+  rows1.push({ d: 2, type: "tree", id: c1.treeId, name: "tree", raw: treeRaw(c1), why: "C1's tree lists only README.md." });
+  c1.files.forEach(function (f) { rows1.push({ d: 3, type: "blob", id: f.id, name: f.name, raw: "$ git cat-file -p " + sh(f.id) + "\n" + f.blob.text, why: "Same ID as README.md in C2's tree, so Git stores this blob once." }); });
+})();
+var seen1 = {}; rows1.forEach(function (r) { if (r.type === "blob") seen1[r.id] = (seen1[r.id] || 0) + 1; });
+function renderRows1() {
+  $("#objs").innerHTML = rows1.map(function (r, i) {
+    return '<button class="orow' + (i === sel1 ? " sel" : "") + (flt !== "all" && r.type !== flt ? " dim" : "") + '" data-i="' + i + '" style="margin-left:' + r.d * 10 + 'px"><span class="chip t-' + r.type + '">' + r.type + '</span><span class="id">' + sh(r.id) + '</span><span>' + esc(r.name) + "</span>" + (seen1[r.id] > 1 ? '<span class="badge b-acc">reused</span>' : "<span></span>") + "</button>";
+  }).join("");
+  $("#detail").textContent = rows1[sel1].raw; $("#detailNote").textContent = rows1[sel1].why;
+}
+$("#objs").addEventListener("click", function (e) { var b = e.target.closest(".orow"); if (b) { sel1 = +b.dataset.i; renderRows1(); } });
+$("#objf").innerHTML = ["all", "blob", "tree", "commit", "ref"].map(function (k) { return '<button class="btn" data-k="' + k + '" id="flt-' + k + '" aria-pressed="' + (k === "all") + '">' + (k === "all" ? "All" : k) + "</button>"; }).join("");
+$("#objf").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b) return; flt = b.dataset.k;
+  $$("#objf button").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
+  var i = rows1.findIndex(function (r) { return r.type === flt; }); if (i >= 0) sel1 = i;
+  renderRows1();
+});
+sel1 = rows1.findIndex(function (r) { return r.type === "blob"; }); renderRows1();
 
-/* ================= PART 2 ================= */
-var st2 = { msgs: MSG0.slice(), drop: false };
-function renderChain() {
-  var cur = buildChain(st2.msgs, st2.drop), changed = [];
-  var h = "";
-  cur.forEach(function (c, i) {
+/* ---------- frames 3 and 4: chain ---------- */
+function chainCards(cur) {
+  var changed = [];
+  var h = cur.map(function (c, i) {
     var b = chain0[i], idCh = c.id !== b.id, trCh = c.treeId !== b.treeId, paCh = c.parent !== b.parent, msgCh = c.msg !== b.msg;
     if (idCh) changed.push(c.label);
     var empty = i > 0 && c.treeId === cur[i - 1].treeId;
-    h += '<div class="cc' + (idCh ? " changed" : "") + '"><div class="cc-h"><span class="cc-label">' + c.label + '</span><span class="cc-msg' + (msgCh ? " diff" : "") + '">' + esc(c.msg || "(empty message)") + "</span>" + (empty ? '<span class="badge b-warn">empty commit</span>' : "") + "</div>" +
-      '<div class="kv"><span class="k">commit</span><code class="' + (idCh ? "diff" : "") + '">' + sh(c.id) + "</code>" + (idCh ? "<s>" + sh(b.id) + '</s><span class="badge b-bad">new ID</span>' : "") + "</div>" +
+    return '<div class="cc' + (idCh ? " changed" : "") + '"><span class="cc-label">' + c.label + '</span>' + (empty ? '<span class="badge b-warn" style="align-self:flex-start">empty commit</span>' : "") +
+      '<span class="cc-msg' + (msgCh ? " diff" : "") + '">' + esc(c.msg || "(empty message)") + "</span>" +
+      '<div class="kv"><span class="k">commit</span><code class="' + (idCh ? "diff" : "") + '">' + sh(c.id) + "</code></div>" + (idCh ? '<div class="kv"><span class="k"></span><s>' + sh(b.id) + '</s><span class="badge b-bad">new ID</span></div>' : "") +
       '<div class="kv"><span class="k">tree</span><code class="' + (trCh ? "diff" : "") + '">' + sh(c.treeId) + "</code></div>" +
       '<div class="kv"><span class="k">parent</span>' + (c.parent ? '<code class="' + (paCh ? "diff" : "") + '">' + sh(c.parent) + "</code>" : '<span class="muted">none</span>') + "</div>" +
       '<div class="files">' + c.files.map(function (f) { return "<span>" + f.name + "</span>"; }).join("") + "</div></div>";
-  });
-  $("#chain").innerHTML = h;
-  var n = changed.length, s = "";
-  if (!n) s = '<span class="badge b-ok">baseline</span><span class="small muted">Each commit ID is the SHA-1 of its commit text: tree ID, parent ID, author, time, message. Real values, computed here.</span>';
-  else s = '<span class="badge b-bad">' + n + " of 4 IDs changed</span><span class=\"small\">" + changed.join(", ") + " changed. " +
-    (cur[0].id === chain0[0].id ? "Everything before the edit keeps its ID. " : "") + "Red fields are what changed and forced the new ID.</span>";
-  $("#sum").innerHTML = s;
-  $("#oldchain").innerHTML = n ? '<div class="card" style="background:var(--surface2)"><p class="small"><b>What happened to the old commits?</b> Nothing. They were not edited, a second chain was built next to them. <t k="branch">main</t> still points at the old C4 <code>' + sh(chain0[3].id) + "</code> until you move it. After the move the old ones are <t k=\"unreachable\">unreachable</t> but still stored.</p>" +
-    '<p class="ghost" style="margin-top:6px">old chain: ' + chain0.map(function (c) { return sh(c.id); }).join(" &larr; ") + "</p></div>" : "";
-  decorate($("#oldchain"));
+  }).join("");
+  return { html: h, changed: changed };
 }
-function syncCtl() { $("#cMsg").value = st2.msgs[+$("#cSel").value]; $("#drop").checked = st2.drop; }
-$("#cSel").onchange = function () { $("#cMsg").value = st2.msgs[+this.value]; };
-$("#cMsg").oninput = function () { st2.msgs[+$("#cSel").value] = this.value; renderChain(); };
-$("#drop").onchange = function () { st2.drop = this.checked; renderChain(); };
-$("#cReset").onclick = function () { st2 = { msgs: MSG0.slice(), drop: false }; syncCtl(); renderChain(); };
-syncCtl(); renderChain();
-makeStepper("st2", [
-  { title: "Four commits, each ID computed from its content", text: "Each commit text includes the <b>tree</b> ID and the <t k=\"parent\">parent</t> ID. Hash that text and you get the commit's own ID. C2 names C1, C3 names C2, C4 names C3." },
-  { title: "Change the newest commit: one ID changes", text: "Edit the message of C4. Only C4 gets a new ID, because no commit stores C4's ID as a parent yet." },
-  { title: "Change an old commit: everything after it changes", text: "Edit C2's message. C3 contains C2's ID, so C3's text changed, so C3's ID changed. C4 contains C3's ID, so it changes too. C1 is untouched. <b>That cascade is the chain.</b>" },
-  { title: "Dropping a file is the same cascade", text: "Remove logo.png from every commit. Trees change, so commit IDs change from C2 on. C2 now has the same tree as C1 (an empty commit). Tools like <t k=\"filterrepo\">filter-repo</t> do this at scale and skip the empty ones." }
-], function (i) {
-  st2 = { msgs: MSG0.slice(), drop: false };
-  if (i === 1) { st2.msgs[3] = "Add app.py (reworded)"; $("#cSel").value = "3"; }
-  if (i === 2) { st2.msgs[1] = "Add company logo"; $("#cSel").value = "1"; }
-  if (i === 3) { st2.drop = true; }
-  syncCtl(); renderChain();
-}, function () { tourNext(1); });
+var st2 = MSG0.slice(); st2[1] = "Add company logo";
+function renderChain() {
+  var r = chainCards(buildChain(st2, false)), n = r.changed.length;
+  $("#chain").innerHTML = r.html;
+  $("#sum").textContent = !n ? "Baseline: each commit ID is the SHA-1 of its text (tree ID, parent ID, author, time, message). Edit a message to see what moves." :
+    n + " of 4 IDs changed: " + r.changed.join(", ") + ". " + (r.changed.indexOf("C1") < 0 ? "Everything before the edit keeps its ID. " : "") + "Red fields forced the new ID.";
+}
+$("#cSel").onchange = function () { $("#cMsg").value = st2[+this.value]; };
+$("#cMsg").oninput = function () { st2[+$("#cSel").value] = this.value; renderChain(); };
+$("#cReset").onclick = function () { st2 = MSG0.slice(); $("#cMsg").value = st2[+$("#cSel").value]; renderChain(); };
+$("#cMsg").value = st2[1]; renderChain();
 
-/* ================= PART 3 ================= */
+var dropOn = true;
+function renderDrop() {
+  var r = chainCards(buildChain(MSG0, dropOn)), n = r.changed.length;
+  $("#chain2").innerHTML = r.html;
+  $("#drop").setAttribute("aria-pressed", dropOn); $("#drop").textContent = "Remove logo.png: " + (dropOn ? "on" : "off");
+  $("#sum2").textContent = n ? n + " of 4 IDs changed (" + r.changed.join(", ") + "). The old commits were not edited; a second chain was built next to them." : "Nothing removed, no ID changed.";
+  $("#oldchain").textContent = n ? "Old chain, still stored: " + chain0.map(function (c) { return sh(c.id); }).join(" <- ") : "";
+}
+$("#drop").onclick = function () { dropOn = !dropOn; renderDrop(); };
+renderDrop();
+
+/* ---------- frame 5: revert ---------- */
 var c3 = chain0.slice(0, 3);
 var rTree = mkTree([{ name: "README.md", id: F.readme2.id }]);
 var rCommit = mkCommit({ tree: rTree.id, parent: c3[2].id, author: AUTHOR, ts: 1760000000 + 3 * 3600, msg: 'Revert "Add logo.png"' });
 var R = { label: "R", msg: 'Revert "Add logo.png"', id: rCommit.id, files: [{ name: "README.md" }] };
 var nodes3 = [c3[0], c3[1], c3[2], R];
+var S3 = [
+  ["Before", "C2 added logo.png. The trees of C2 and C3 both list the same blob, and main points at C3."],
+  ["Revert", "Revert creates R. R's tree no longer lists logo.png, so the file leaves the working folder. History only got longer."],
+  ["Still stored", "main leads to R, R to C3, C3 to C2, C2's tree to the blob. cat-file, git show and git log -- logo.png all still find it."],
+  ["Clone", "A clone gets every reachable object. Anyone who fetched C2 has the blob. A revert cannot reach into those copies."],
+  ["Unlink", "To cut the blob out, C2 must change, so C2, C3 and R all get new IDs. That is a history rewrite."]
+];
+var step3 = 2;
 function scene3(step) {
   var xs = [10, 190, 370, 550], W = 160, H = 72, y = 46, cnt = step >= 1 ? 4 : 3, s = "";
-  s += '<svg viewBox="0 0 740 350" role="img" aria-label="Commit chain C1, C2, C3 and revert commit R; the logo blob is referenced by C2 and C3">';
   s += '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="var(--muted)"/></marker></defs>';
   for (var i = 0; i < cnt; i++) {
     var c = nodes3[i], x = xs[i], bad = step === 4 && i >= 1;
     if (i > 0) s += '<line class="ar" x1="' + x + '" y1="' + (y + H / 2) + '" x2="' + (xs[i - 1] + W + 2) + '" y2="' + (y + H / 2) + '" marker-end="url(#ah)"/><text class="s" x="' + (x - 10) + '" y="' + (y + H / 2 - 6) + '" text-anchor="end">parent</text>';
-    s += '<rect class="n' + (bad ? " bad" : "") + '" x="' + x + '" y="' + y + '" width="' + W + '" height="' + H + '" rx="9"/>';
-    s += '<text x="' + (x + 12) + '" y="' + (y + 24) + '" font-weight="600" font-size="15">' + c.label + '</text><text class="m" x="' + (x + 12) + '" y="' + (y + 44) + '">' + sh(c.id) + "</text>";
+    s += '<rect class="n' + (bad ? " bad" : "") + '" x="' + x + '" y="' + y + '" width="' + W + '" height="' + H + '" rx="9"/><text x="' + (x + 12) + '" y="' + (y + 24) + '" font-weight="600" font-size="15">' + c.label + '</text><text class="m" x="' + (x + 12) + '" y="' + (y + 44) + '">' + sh(c.id) + '</text>';
     s += '<text class="s" x="' + (x + 12) + '" y="' + (y + 62) + '">' + esc(c.msg.length > 24 ? c.msg.slice(0, 23) + "..." : c.msg) + "</text>";
-    var fy = 150;
-    c.files.forEach(function (f, k) { s += '<text class="m" x="' + (x + 12) + '" y="' + (fy + k * 20) + '">' + f.name + "</text>"; });
+    c.files.forEach(function (f, k) { s += '<text class="m" x="' + (x + 12) + '" y="' + (150 + k * 20) + '">' + f.name + "</text>"; });
   }
   s += '<text class="s" x="10" y="128">tree of each commit lists:</text>';
-  var flagAt = step >= 1 ? 3 : 2, fx = xs[flagAt] + W / 2;
+  var fx = xs[step >= 1 ? 3 : 2] + W / 2;
   s += '<line class="ar" x1="' + fx + '" y1="30" x2="' + fx + '" y2="' + (y - 2) + '" marker-end="url(#ah)"/><rect class="flag" x="' + (fx - 28) + '" y="8" width="56" height="22" rx="6"/><text class="flagt" x="' + fx + '" y="23" text-anchor="middle">main</text>';
   var bx = 240, by = 258;
   s += '<rect class="bl" x="' + bx + '" y="' + by + '" width="250" height="52" rx="9"/><text x="' + (bx + 12) + '" y="' + (by + 22) + '" font-weight="600" font-size="14" style="fill:var(--blob)">blob: logo.png</text><text class="m" x="' + (bx + 12) + '" y="' + (by + 41) + '">' + sh(F.logo.id) + "  PNG-pretend-bytes</text>";
-  s += '<path class="dash" d="M' + (xs[1] + 50) + ',172 C' + (xs[1] + 50) + ',220 ' + (bx + 60) + ',220 ' + (bx + 60) + ',' + (by - 2) + '"/>';
-  s += '<path class="dash" d="M' + (xs[2] + 50) + ',172 C' + (xs[2] + 50) + ',220 ' + (bx + 150) + ',220 ' + (bx + 150) + ',' + (by - 2) + '"/>';
+  s += '<path class="dash" d="M' + (xs[1] + 50) + ',172 C' + (xs[1] + 50) + ',220 ' + (bx + 60) + ',220 ' + (bx + 60) + ',' + (by - 2) + '"/><path class="dash" d="M' + (xs[2] + 50) + ',172 C' + (xs[2] + 50) + ',220 ' + (bx + 150) + ',220 ' + (bx + 150) + ',' + (by - 2) + '"/>';
   if (step >= 2) s += '<text class="s" x="' + bx + '" y="' + (by + 70) + '">reachable: main &#8594; R &#8594; C3 &#8594; C2 &#8594; tree &#8594; blob</text>';
-  if (step === 3) {
-    s += '<line class="ar" x1="' + (bx + 252) + '" y1="' + (by + 26) + '" x2="568" y2="' + (by + 26) + '" marker-end="url(#ah)"/><text class="s" x="' + (bx + 262) + '" y="' + (by + 18) + '">clone</text>';
-    s += '<rect class="cl" x="570" y="' + (by - 10) + '" width="165" height="72" rx="9"/><text x="582" y="' + (by + 12) + '" font-weight="600" font-size="13">teammate\'s clone</text><text class="s" x="582" y="' + (by + 30) + '">C1 C2 C3 R</text><text class="s" x="582" y="' + (by + 46) + '">+ logo.png blob</text>';
-  }
-  if (step === 4) s += '<text x="10" y="346" font-size="13" style="fill:var(--bad);font-weight:600">To unlink the blob you must change C2, so C2, C3 and R all get new IDs.</text>';
-  return s + "</svg>";
+  if (step === 3) s += '<line class="ar" x1="' + (bx + 252) + '" y1="' + (by + 26) + '" x2="568" y2="' + (by + 26) + '" marker-end="url(#ah)"/><text class="s" x="' + (bx + 262) + '" y="' + (by + 18) + '">clone</text><rect class="cl" x="570" y="' + (by - 10) + '" width="165" height="72" rx="9"/><text x="582" y="' + (by + 12) + '" font-weight="600" font-size="13">teammate\'s clone</text><text class="s" x="582" y="' + (by + 30) + '">C1 C2 C3 R</text><text class="s" x="582" y="' + (by + 46) + '">+ logo.png blob</text>';
+  return s;
 }
 function term3(step) {
   var t = $("#term3");
-  if (step < 2) { t.hidden = true; return; }
+  if (step < 2) { t.innerHTML = ""; t.hidden = true; return; }
   t.hidden = false;
-  t.innerHTML = '<div class="pane"><h4>What you see (HEAD = R)</h4>$ git log --oneline\n' + sh(R.id) + " " + R.msg + "\n" + sh(c3[2].id) + " " + c3[2].msg + "\n" + sh(c3[1].id) + " " + c3[1].msg + "\n" + sh(c3[0].id) + " " + c3[0].msg + "\n\n$ ls\nREADME.md</div>" +
-    '<div class="pane"><h4>What is still stored</h4>$ git cat-file -p ' + sh(F.logo.id) + "\n" + F.logo.text + "\n$ git log --oneline -- logo.png\n" + sh(R.id) + " " + R.msg + "\n" + sh(c3[1].id) + " " + c3[1].msg + "\n\n$ git show " + sh(c3[1].id) + ":logo.png\n" + F.logo.text.trim() + "</div>";
+  t.innerHTML = '<div class="pane"><h4>What you see (HEAD = R)</h4>$ git log --oneline\n' + sh(R.id) + " Revert\n" + sh(c3[2].id) + " " + c3[2].msg + "\n" + sh(c3[1].id) + " " + c3[1].msg + "\n" + sh(c3[0].id) + " " + c3[0].msg + "\n$ ls\nREADME.md</div>" +
+    '<div class="pane"><h4>What is still stored</h4>$ git cat-file -p ' + sh(F.logo.id) + "\n" + F.logo.text + "$ git log --oneline -- logo.png\n" + sh(R.id) + " Revert\n" + sh(c3[1].id) + " " + c3[1].msg + "\n$ git show " + sh(c3[1].id) + ":logo.png\n" + F.logo.text.trim() + "</div>";
 }
-makeStepper("st3", [
-  { title: "Before: logo.png is in C2 and C3", text: "C2 added logo.png. The trees of C2 and C3 both list the same blob, and <t k=\"branch\">main</t> points at C3." },
-  { title: "git revert adds a commit on top", text: "<t k=\"revert\">Revert</t> creates R. R's tree no longer lists logo.png, so the file disappears from the working folder. Nothing was edited or deleted: the history only got longer." },
-  { title: "The file is hidden, not gone", text: "Everything is still <t k=\"reachable\">reachable</t>: main leads to R, R to C3, C3 to C2, C2's tree to the blob. <code>cat-file</code>, <code>git show</code> and <code>git log -- logo.png</code> all still find it." },
-  { title: "Every clone gets a copy", text: "<t k=\"clone\">Clone and fetch</t> send every reachable object. The moment someone fetched C2, they got the blob. CI caches, forks and backups got it too. A revert cannot reach into those." },
-  { title: "Only a rewrite makes it unreachable", text: "To cut the blob out, C2 must change. By part 2, that gives new IDs to C2, C3 and R. That is a <t k=\"rewrite\">history rewrite</t>, which is part 4." }
-], function (i) { $("#scene3").innerHTML = scene3(i); term3(i); }, function () { tourNext(2); });
+function renderS3() {
+  $("#scene3").innerHTML = scene3(step3); term3(step3); $("#s3out").textContent = S3[step3][1];
+  $$("#s3btn button").forEach(function (b, i) { b.setAttribute("aria-pressed", i === step3); });
+}
+$("#s3btn").innerHTML = S3.map(function (s, i) { return '<button class="btn" id="s3-' + i + '" data-i="' + i + '" aria-pressed="false">' + s[0] + "</button>"; }).join("");
+$("#s3btn").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { step3 = +b.dataset.i; renderS3(); } });
+renderS3();
 
-/* ================= PART 4 ================= */
+/* ---------- frame 6: tools ---------- */
+var TOOLS = [
+  ["Undo a change but keep history", "git revert", "No. It adds a commit.", "b-bad"],
+  ["One bad commit near the tip (the common case)", "Rebuild the branch from the last good commit in a worktree, or git rebase --onto", "Yes, after force push and cleanup.", "b-ok"],
+  ["One bad commit in the middle, with merges", "git rebase -i --rebase-merges, mark drop", "Yes, after force push and cleanup.", "b-ok"],
+  ["A path in many commits, or a secret", "git filter-repo --path X --invert-paths", "Yes, after force push and cleanup.", "b-ok"],
+  ["Big files by size or name", "BFG Repo-Cleaner", "Yes, after force push and cleanup.", "b-ok"]
+];
+var toolSel = 1;
+function renderTools() {
+  $$("#toolOpts button").forEach(function (b, i) { b.setAttribute("aria-pressed", i === toolSel); });
+  var t = TOOLS[toolSel];
+  $("#toolOut").innerHTML = "<b>Tool:</b> " + (toolSel === 1 ? "Rebuild the branch from the last good commit in a <t k=\"worktree\">worktree</t>, or <code>git rebase --onto</code>" : toolSel === 3 ? "<t k=\"filterrepo\">git filter-repo</t> <code>--path X --invert-paths</code>" : toolSel === 4 ? "<t k=\"bfg\">BFG Repo-Cleaner</t>" : esc(t[1])) +
+    '<br><b>Removes the data?</b> <span class="badge ' + t[3] + '">' + t[2] + "</span>";
+  decorate($("#toolOut"));
+}
+$("#toolOpts").innerHTML = TOOLS.map(function (t, i) { return '<button class="opt" id="tool-' + i + '" data-i="' + i + '" aria-pressed="false">' + t[0] + "</button>"; }).join("");
+$("#toolOpts").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { toolSel = +b.dataset.i; renderTools(); } });
+renderTools();
+
+/* ---------- frame 7: holders ---------- */
 var H_OLD = [["b376874a5f", "last good commit", false], ["e6be9d2753", "PNG merge (bad)", true], ["old tip", "merge of feature-x", true]];
 var H_NEW = [["b376874a5f", "last good commit", false], ["041b101ea2", "merge of feature-x", false]];
-function chainHtml(list, cls, side) {
-  return list.map(function (h, i) {
-    return (i ? '<span class="arrow">&larr;</span>' : "") + '<span class="hash ' + (h[2] ? "badc" : (cls === "new" && i > 0 ? "newc" : "")) + '" title="' + h[1] + '">' + h[0] + " <span class=\"muted\">" + h[1] + "</span></span>";
-  }).join("") + '<span class="muted">+ side parent</span><span class="hash">883493421f <span class="muted">feature-x commit, unchanged</span></span>';
+function chainHtml(list, cls) {
+  return list.map(function (h, i) { return (i ? '<span class="arrow">&larr;</span>' : "") + '<span class="hash ' + (h[2] ? "badc" : (cls === "new" && i > 0 ? "newc" : "")) + '">' + h[0] + ' <span class="muted">' + h[1] + "</span></span>"; }).join("");
 }
 var S4 = [
-  { chains: ["live", "hide"], cells: [["bad", "Old chain", "Branch and all history include the PNG blob."], ["bad", "Old chain", "development points at the old tip."], ["bad", "Old chain", "Cloned before the problem was noticed."]], warn: "" },
-  { chains: ["ghost", "live"], cells: [["warn", "New chain + old leftovers", "main now points at the clean chain. The old commits survive through the reflog and ORIG_HEAD."], ["bad", "Old chain", "Nothing was pushed yet."], ["bad", "Old chain", "Unaware."]], warn: "" },
-  { chains: ["ghost", "live"], cells: [["warn", "New chain + old leftovers", "Still in the reflog."], ["warn", "New chain + old leftovers", "development moved by force push. Old objects stay in storage: merge request refs, forks, pipelines and caches may still reference them."], ["bad", "Old chain", "Still has the PNG, and its main differs from the server's."]], warn: "" },
-  { chains: ["gone", "live"], cells: [["ok", "New chain only", "reflog expire plus gc --prune=now deleted the old objects."], ["ok", "New chain only", "Repository cleanup with the object map, then housekeeping, pruned the old objects."], ["bad", "Old chain", "Still has the PNG."]], warn: "" },
-  { chains: ["gone", "live"], cells: [["ok", "New chain only", ""], ["ok", "New chain only", ""], ["ok", "New chain only", "Reset or re-cloned. Open branches were rebased onto the new base."]], warn: "" },
-  { chains: ["live", "live"], cells: [["ok", "New chain only", ""], ["bad", "Old chain is back", "A stale clone pushed its old branch or merged a branch based on the old history. The PNG blob is reachable again."], ["bad", "Old chain", "Never realigned, then pushed."]], warn: "<div class=\"callout bad\"><b>The common failure.</b> Rewriting is easy; the hard part is that every old clone and every branch based on the old commits can bring the data back. Tell the team first, protect the branch again afterwards, and verify from a fresh clone.</div>" }
+  { n: "Start", c: ["live", "hide"], cells: [["bad", "Old chain", "Branch and all history include the PNG blob."], ["bad", "Old chain", "development points at the old tip."], ["bad", "Old chain", "Cloned before the problem was noticed."]], out: "Reachable in three places: every one of them keeps it and hands it out." },
+  { n: "Rewrite", c: ["ghost", "live"], cells: [["warn", "New chain + leftovers", "main points at the clean chain. The old commits survive through the reflog and ORIG_HEAD."], ["bad", "Old chain", "Nothing was pushed yet."], ["bad", "Old chain", "Unaware."]], out: "A new branch at b376874a5f, with the feature-x merge re-created on top. The merge gets a new ID (041b101ea2) because its parent differs." },
+  { n: "Force push", c: ["ghost", "live"], cells: [["warn", "New chain + leftovers", "Still in the reflog."], ["warn", "New chain + leftovers", "development moved by force push. Merge request refs, forks and caches may still reference old objects."], ["bad", "Old chain", "Still has the PNG, and its main differs from the server's."]], out: "force-with-lease points development at the new chain. The old commits are abandoned but not deleted." },
+  { n: "Purge", c: ["gone", "live"], cells: [["ok", "New chain only", "reflog expire plus gc --prune=now deleted the old objects."], ["ok", "New chain only", "Repository cleanup with the object map, then housekeeping, pruned the old objects."], ["bad", "Old chain", "Still has the PNG."]], out: "Only after expire and prune are the old objects deleted from those two places." },
+  { n: "Realign", c: ["gone", "live"], cells: [["ok", "New chain only", "Clean."], ["ok", "New chain only", "Clean."], ["ok", "New chain only", "Reset or re-cloned. Open branches were rebased onto the new base."]], out: "Teammates reset or re-clone, and old-based branches are replayed with rebase --onto. The PNG exists nowhere." },
+  { n: "Failure", c: ["live", "live"], cells: [["ok", "New chain only", "Clean."], ["bad", "Old chain is back", "A stale clone pushed its old branch, or a branch based on the old history was merged. The PNG is reachable again."], ["bad", "Old chain", "Never realigned, then pushed."]], out: "The common failure: rewriting is easy, but every old clone and every branch based on old commits can bring the data back." }
 ];
-var locNames = ["Your repository", "GitLab (origin)", "A teammate's clone"];
-function renderS4(i) {
-  var s = S4[i];
+var locNames = ["Your repository", "GitLab (origin)", "A teammate's clone"], step4 = 2;
+function renderS4() {
+  var s = S4[step4];
+  $$("#s4btn button").forEach(function (b, i) { b.setAttribute("aria-pressed", i === step4); });
   $("#chains").innerHTML =
-    '<div class="chainrow ' + (s.chains[0] === "hide" ? "hide" : s.chains[0] === "ghost" ? "ghostrow" : s.chains[0] === "gone" ? "gone" : "") + '"><span class="note"><b>Old chain</b> ' + (s.chains[0] === "gone" ? "(deleted)" : s.chains[0] === "ghost" ? "(abandoned, but still stored)" : "(the branch)") + '</span><div class="cl-row">' + chainHtml(H_OLD, "old") + "</div></div>" +
-    '<div class="chainrow ' + (s.chains[1] === "hide" ? "hide" : "") + '"><span class="note"><b>New chain</b> (' + (i === 1 ? "built locally in a worktree" : "the rewritten branch") + ')</span><div class="cl-row">' + chainHtml(H_NEW, "new") + "</div></div>";
-  $("#loc").innerHTML = s.cells.map(function (c, k) {
-    return '<div class="cell ' + c[0] + '"><h3>' + locNames[k] + '</h3><span class="badge b-' + (c[0] === "bad" ? "bad" : c[0] === "warn" ? "warn" : "ok") + '" style="align-self:flex-start">' + c[1] + "</span><p>" + c[2] + "</p></div>";
-  }).join("");
-  $("#s4warn").innerHTML = s.warn;
+    '<div class="chainrow ' + (s.c[0] === "ghost" ? "ghostrow" : s.c[0] === "gone" ? "gone" : "") + '"><span class="note"><b>Old chain</b> ' + (s.c[0] === "gone" ? "(deleted)" : s.c[0] === "ghost" ? "(abandoned, still stored)" : "(the branch)") + '</span><div class="cl-row">' + chainHtml(H_OLD, "old") + "</div></div>" +
+    (s.c[1] === "hide" ? "" : '<div class="chainrow"><span class="note"><b>New chain</b></span><div class="cl-row">' + chainHtml(H_NEW, "new") + "</div></div>");
+  $("#loc").innerHTML = s.cells.map(function (c, k) { return '<div class="cell ' + c[0] + '"><h3>' + locNames[k] + '</h3><span class="badge b-' + c[0] + '" style="align-self:flex-start">' + c[1] + "</span><span>" + c[2] + "</span></div>"; }).join("");
+  $("#s4out").textContent = s.out;
 }
-makeStepper("st4", [
-  { title: "Start: the PNG is reachable in three places", text: "Your repository, the server and every teammate's clone each hold the old chain. <t k=\"reachable\">Reachable</t> means every one of them will keep it and hand it out." },
-  { title: "Rewrite locally", text: "Example: a new branch at <code>b376874a5f</code>, then the feature-x merge re-created on top. The merge gets a new ID (041b101ea2) because its parent is different. The old chain still exists next to it." },
-  { title: "Force push moves the branch, not the data", text: "<t k=\"lease\">force-with-lease</t> points <code>development</code> at the new chain. The old commits are now abandoned but the server may still hold them through <t k=\"mrrefs\">merge request refs</t>, forks and caches. A teammate who has not fetched still has the old one." },
-  { title: "Expire and prune, locally and on the server", text: "Local: <t k=\"reflog\">reflog</t> expire plus <t k=\"prune\">prune</t> now. Server: repository cleanup and housekeeping. Only after this are the old objects deleted from those two places." },
-  { title: "Realign every other copy", text: "Teammates reset to the new <code>development</code> or re-clone. Branches that were based on the old commits are replayed with <code>git rebase --onto</code>. Now the PNG exists nowhere." },
-  { title: "What can go wrong", text: "One stale clone pushing the old branch, or a merge request from an old base, puts the old chain back. This is why the order matters: tell everyone before the force push, verify from a fresh clone after." }
-], function (i) { renderS4(i); }, function () { tourNext(3); });
+$("#s4btn").innerHTML = S4.map(function (s, i) { return '<button class="btn" id="s4-' + i + '" data-i="' + i + '" aria-pressed="false">' + (i + 1) + " " + s.n + "</button>"; }).join("");
+$("#s4btn").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { step4 = +b.dataset.i; renderS4(); } });
+renderS4();
 
-/* ---------- tour ---------- */
-var tour = -1, TITLES = ["Storage", "Hash chain", "Why revert keeps data", "Removing a blob"];
-function tourGo(n) {
-  if (n >= steppers.length) { tourStop(); return; }
-  if (tour >= 0 && tour !== n) steppers[tour].stop();
-  tour = n; $("#tourBar").hidden = false;
-  $("#tourTxt").textContent = "Tour: part " + (n + 1) + " of 4, " + TITLES[n];
-  var sec = $("#s" + (n + 1));
-  try { sec.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" }); } catch (e) { sec.scrollIntoView(); }
-  steppers[n].play(true);
+/* ---------- frame 8: lifecycle ---------- */
+var LC = { ref: false, hold: true, old: false, prune: false };
+var LCT = [["ref", "A ref leads to it"], ["hold", "Reflog, MR ref, fork or stale clone holds it"], ["old", "Older than 2 weeks"], ["prune", "Run gc --prune=now"]];
+function renderLife() {
+  var st, msg;
+  if (LC.ref) { st = 0; msg = "A ref still leads to it. Kept, and sent on every clone."; }
+  else if (LC.hold) { st = 1; msg = "No branch leads to it, but something else does. Still kept."; }
+  else if (LC.prune || LC.old) { st = 3; msg = "Deleted by prune. The data is gone from this copy."; }
+  else { st = 2; msg = "Nothing refers to it. It stays until the grace period (2 weeks by default) ends, unless you prune now."; }
+  var names = [["1 Reachable", "A ref still leads to it. Kept, and sent on every clone."], ["2 Unreachable, remembered", "No branch leads to it, but a reflog entry, a merge request ref, a fork or a stale clone does."], ["3 Unreachable, in grace period", "Nothing refers to it. gc waits before deleting."], ["4 Pruned", "Deleted by prune. Gone from that copy."]];
+  $("#life").innerHTML = names.map(function (n, i) { return '<div class="' + (i === st ? "on" : "") + '"><b>' + n[0] + "</b><span>" + n[1] + "</span></div>"; }).join("");
+  $("#lifeOut").textContent = msg + (st === 3 && !LC.prune && LC.old ? " (gc ran after the grace period.)" : "");
+  $$("#lifeCtl button").forEach(function (b) { b.setAttribute("aria-pressed", LC[b.dataset.k]); });
 }
-function tourStop() { if (tour >= 0 && steppers[tour]) steppers[tour].stop(); tour = -1; $("#tourBar").hidden = true; }
-function tourNext(n) { if (tour === n) setTimeout(function () { if (tour === n) tourGo(n + 1); }, 3500); }
-$("#tourBtn").onclick = function () { tourGo(0); };
-$("#tourSkip").onclick = function () { tourGo(tour + 1); };
-$("#tourStop").onclick = tourStop;
+$("#lifeCtl").innerHTML = LCT.map(function (t) { return '<button class="btn" id="lc-' + t[0] + '" data-k="' + t[0] + '" aria-pressed="false">' + t[1] + "</button>"; }).join("");
+$("#lifeCtl").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { LC[b.dataset.k] = !LC[b.dataset.k]; renderLife(); } });
+renderLife();
 
-/* ---------- copy buttons ---------- */
-$$(".cmd").forEach(function (c) {
-  var b = document.createElement("button"); b.className = "btn copy"; b.textContent = "Copy"; c.appendChild(b);
-  b.onclick = function () {
-    var txt = $("pre", c).textContent;
-    function ok() { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); }
-    function fb() { var r = document.createRange(); r.selectNodeContents($("pre", c)); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Selected"; }
-    try { navigator.clipboard.writeText(txt).then(ok, fb); } catch (e) { fb(); }
-  };
+/* ---------- frame 9: runbook ---------- */
+var RUN = [
+  ["Back up and warn the team", "A <t k=\"mirror\">mirror clone</t> keeps every ref, so you can undo.", "git clone --mirror <remote-url> repo-backup.git"],
+  ["Find the last good commit", "Here: b376874a5f, the commit just before the PNG merge.", "git fetch && git log --graph --format='%h %p | %an | %s' -n 12 origin/development"],
+  ["Build the clean history", "Start at the last good commit and re-create the merge. The new merge gets a new ID because its parent differs. For a file spread over many commits, run <code>git filter-repo --path path/to/file.png --invert-paths</code> in a fresh clone instead.", "git worktree add ~/rewrite-wt -b dev-rewrite b376874a5f\ncd ~/rewrite-wt\ngit merge --no-ff 883493421f -m \"Merge branch 'feature-x' into 'development'\"\ngit diff --stat HEAD origin/development   # should list only the dropped commit's files"],
+  ["Publish with a lease", "Needs \"allowed to force push\" on the protected branch, switched on only for this step. <t k=\"lease\">force-with-lease</t> refuses if someone pushed meanwhile.", "git push --force-with-lease origin dev-rewrite:development"],
+  ["Purge the old objects, locally and on the server", "Locally, expire the reflog and prune. On GitLab, use the repository cleanup under Settings, Repository, Maintenance (it takes the object map that filter-repo writes) and ask an admin to run <t k=\"housekeeping\">housekeeping</t>.", "git reflog expire --expire=now --all\ngit gc --prune=now"],
+  ["Realign everyone", "Teammates reset or re-clone. Open branches get replayed onto the new base with <t k=\"rebase\">rebase --onto</t>.", "git fetch origin\ngit checkout development && git reset --hard origin/development\ngit rebase --onto origin/development <old-tip> my-branch"],
+  ["Verify from a fresh clone", "No output means the path is gone from every reachable commit.", "git clone <remote-url> verify && cd verify\ngit rev-list --objects --all | grep file.png"]
+];
+var runSel = 0;
+function renderRun() {
+  var r = RUN[runSel];
+  $$("#runBtn button").forEach(function (b, i) { b.setAttribute("aria-pressed", i === runSel); });
+  $("#runTitle").textContent = (runSel + 1) + ". " + r[0]; $("#runText").innerHTML = r[1]; decorate($("#runText"));
+  $("#runCmd pre").textContent = r[2];
+  $("#runOut").textContent = "Step " + (runSel + 1) + " of " + RUN.length + ".";
+}
+$("#runBtn").innerHTML = RUN.map(function (r, i) { return '<button class="btn" id="run-' + i + '" data-i="' + i + '" aria-pressed="false" aria-label="Step ' + (i + 1) + ': ' + r[0] + '" title="' + r[0] + '">' + (i + 1) + "</button>"; }).join("");
+$("#runBtn").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { runSel = +b.dataset.i; renderRun(); } });
+$("#copyBtn").onclick = function () {
+  var b = this, pre = $("#runCmd pre");
+  function ok() { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); }
+  function fb() { var r = document.createRange(); r.selectNodeContents(pre); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Selected"; }
+  try { navigator.clipboard.writeText(pre.textContent).then(ok, fb); } catch (e) { fb(); }
+};
+renderRun();
+
+/* ---------- navigation ---------- */
+var frames = $$(".frame"), cur = -1, top = $("#top");
+frames.forEach(function (f, i) {
+  var b = document.createElement("button"); b.title = f.dataset.title; b.setAttribute("aria-label", "Frame " + (i + 1) + ": " + f.dataset.title); b.id = "seg-" + i;
+  b.onclick = function () { show(i); }; top.appendChild(b);
 });
-
+var map = $("#map");
+frames.forEach(function (f, i) {
+  if (i === 0 || i === frames.length - 1) return;
+  var b = document.createElement("button"); b.textContent = i + " " + f.dataset.title; b.onclick = function () { show(i); }; map.appendChild(b);
+});
+function show(n) {
+  n = Math.max(0, Math.min(frames.length - 1, n)); hideTip();
+  cur = n;
+  frames.forEach(function (f, i) { f.classList.toggle("on", i === n); if (i === n) f.scrollTop = 0; });
+  $$("#top button").forEach(function (b, i) { b.className = i === n ? "on" : i < n ? "done" : ""; b.setAttribute("aria-selected", i === n); });
+  $("#count").innerHTML = "<b>" + (n + 1) + " / " + frames.length + "</b> &middot; " + frames[n].dataset.title;
+  $("#prev").disabled = n === 0; $("#next").disabled = n === frames.length - 1;
+  if (location.hash !== "#step-" + (n + 1)) history.replaceState(null, "", "#step-" + (n + 1));
+}
+$("#prev").onclick = function () { show(cur - 1); };
+$("#next").onclick = function () { show(cur + 1); };
+document.addEventListener("keydown", function (e) {
+  var a = document.activeElement, tag = a && a.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); show(cur + 1); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(cur - 1); }
+  else if (e.key === "Home") { e.preventDefault(); show(0); }
+  else if (e.key === "End") { e.preventDefault(); show(frames.length - 1); }
+});
+window.addEventListener("hashchange", function () { var m = /^#step-(\d+)$/.exec(location.hash); if (m && +m[1] - 1 !== cur) show(+m[1] - 1); });
 decorate(document);
+var m0 = /^#step-(\d+)$/.exec(location.hash); show(m0 ? +m0[1] - 1 : 0);
 })();
 </script>
-
-</body></html>
+</body>
+</html>

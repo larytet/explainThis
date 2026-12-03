@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fusion Tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one frame per wide screen, plain-language prose left, one hands-on model right. Needs only school arithmetic. */
+:root{
+  --bg:#f4f3f0; --panel:#ffffff; --ink:#1c1f26; --muted:#5a6270; --line:#dcdad4;
+  --accent:#3b3fb5; --accent-soft:#e1e2f6; --warn:#b05a00; --warn-soft:#f7e7d2; --bad:#b3261e; --bad-soft:#f7dcd9; --good:#1d7440; --good-soft:#d9eddf;
+  --display:"IBM Plex Sans",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#111318; --panel:#1a1d25; --ink:#e7e9ee; --muted:#9ba2b0; --line:#2e323d;
+    --accent:#9ea3ff; --accent-soft:#252849; --warn:#e8a455; --warn-soft:#3a2b15; --bad:#f28b82; --bad-soft:#41211e; --good:#72d095; --good-soft:#18331f;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111318; --panel:#1a1d25; --ink:#e7e9ee; --muted:#9ba2b0; --line:#2e323d;
+  --accent:#9ea3ff; --accent-soft:#252849; --warn:#e8a455; --warn-soft:#3a2b15; --bad:#f28b82; --bad-soft:#41211e; --good:#72d095; --good-soft:#18331f;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+body{background:var(--bg);color:var(--ink);font:400 clamp(15px,1.2vw,19px)/1.55 var(--body);overflow:hidden}
+.deck{height:100%;display:flex;flex-direction:column;max-width:1500px;margin:0 auto;padding:0 clamp(16px,3vw,48px)}
+.top{display:flex;align-items:center;gap:16px;padding:14px 0 10px}
+.brand{font:500 13px var(--mono);color:var(--accent);white-space:nowrap}
+.brand a{color:inherit;text-decoration:none}
+.prog{display:flex;gap:5px;flex:1;min-width:0}
+.prog button{flex:1;height:8px;padding:0;border:0;border-radius:4px;background:var(--line);cursor:pointer}
+.prog button:hover{background:var(--muted)}
+.prog button[aria-current="step"]{background:var(--accent)}
+.prog button.done{background:var(--accent-soft)}
+.stage{flex:1;min-height:0;position:relative}
+.frame{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:center;overflow:auto;padding:8px 2px}
+.frame.on{display:grid}
+.frame.solo{grid-template-columns:minmax(0,1fr);align-content:center}
+.txt{max-width:54ch}
+.eyebrow{font:500 13px var(--mono);color:var(--accent);margin-bottom:8px;letter-spacing:.02em}
+h1{font:600 clamp(32px,4.4vw,62px)/1.05 var(--display);margin:0 0 16px;letter-spacing:-0.015em;text-wrap:balance}
+h2{font:600 clamp(24px,2.8vw,40px)/1.15 var(--display);margin:0 0 14px;text-wrap:balance;letter-spacing:-0.01em}
+p{margin:0 0 12px}
+.lede{font-size:1.15em;color:var(--muted);max-width:62ch}
+code,.mono{font-family:var(--mono);font-size:.9em}
+.hint{font-size:.85em;color:var(--muted)}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);padding:8px 12px;border-radius:0 8px 8px 0;font-size:.92em;margin:0 0 12px}
+.bottom{display:flex;align-items:center;gap:12px;padding:10px 0 16px;border-top:1px solid var(--line)}
+.bottom .ct{font:500 13px var(--mono);color:var(--muted);flex:1;text-align:center}
+.bottom .ct b{color:var(--ink)}
+.nav{font:500 15px var(--body);padding:9px 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.nav:hover:not(:disabled){border-color:var(--accent)}
+.nav.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.nav:disabled{opacity:.35;cursor:default}
+.kbd{font:12px var(--mono);color:var(--muted)}
+
+.t{border-bottom:1.5px dotted var(--accent);cursor:help;white-space:nowrap}
+.t:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+#tip{position:fixed;z-index:50;max-width:min(330px,calc(100vw - 24px));background:var(--ink);color:var(--bg);padding:9px 12px;border-radius:8px;font:400 14px/1.45 var(--body);box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+#tip b{display:block;font-weight:600;margin-bottom:2px}
+
+.map{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0;padding:0;list-style:none}
+.map li{flex:1 1 170px}
+.map button{display:block;width:100%;height:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);background:var(--panel);border-radius:10px;color:inherit;font:400 14px/1.35 var(--body);cursor:pointer}
+.map button:hover{border-color:var(--accent)}
+.map b{display:block;font-size:16px;margin:2px 0}
+.map .n{font:500 12px var(--mono);color:var(--accent)}
+
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,1.6vw,22px);min-width:0}
+.demo h4{margin:0 0 2px;font:600 15px var(--display)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
+.controls label{font-size:.85em;color:var(--muted);white-space:nowrap}
+.controls button,select{font:500 14px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.controls button:hover{border-color:var(--accent)}
+.controls button[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);flex:1 1 130px;min-width:100px}
+.readout{font:500 13px/1.5 var(--mono);padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin-top:10px}
+.readout div+div{margin-top:3px}
+.plane{display:block;margin:0 auto;height:min(40vh,350px);width:auto;max-width:100%;aspect-ratio:1;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.chart{display:block;width:100%;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.chart text{font:11px var(--mono);fill:var(--muted)}
+.cells{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cell{min-width:44px;padding:6px 8px;text-align:center;font:500 14px var(--mono);border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.cell.zero{opacity:.5}
+.cell.acc{background:var(--accent-soft);border-color:var(--accent)}
+.cell.wrn{background:var(--warn-soft);border-color:var(--warn)}
+.cell.gd{background:var(--good-soft);border-color:var(--good)}
+.rowlab{font:500 12px var(--mono);color:var(--muted);margin:10px 0 2px}
+.badge{display:inline-block;font:500 12px var(--mono);padding:2px 8px;border-radius:999px;border:1px solid}
+.badge.ok{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.badge.no{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.badge.open{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.badge.info{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);margin-top:10px}
+.stack{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lvl{display:flex;align-items:center;gap:8px}
+.lvl .lab{font:500 12px var(--mono);color:var(--muted);width:170px;flex:none}
+.blocks{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.blk{width:18px;height:18px;border-radius:4px;background:var(--accent-soft);border:1px solid var(--accent)}
+.blk.e0{background:var(--warn-soft);border-color:var(--warn)}
+.blk.e1{background:var(--good-soft);border-color:var(--good)}
+.lnk{font:500 11px var(--mono);color:var(--warn);width:10px;text-align:center}
+.recap{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.recap div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.95em}
+.recap b{display:block;margin-bottom:2px}
+.src{font-size:12px;color:var(--muted);margin-top:16px}
+.uses{margin:0 0 12px;padding-left:1.1em}
+.uses li{margin-bottom:6px}
+@media (max-width:860px){
+  .frame{grid-template-columns:minmax(0,1fr);align-content:start;align-items:start}
+  .kbd{display:none}
+}
+
+.barrow{display:flex;align-items:center;gap:8px;margin-top:8px}
+.barrow .lab{width:170px;flex:none;font:500 12px var(--mono);color:var(--muted)}
+.barrow .bw{flex:1;min-width:0}
+.bar{display:block;height:14px;border-radius:4px;background:var(--accent)}
+.bar.mut{background:var(--muted)}.bar.bad{background:var(--bad)}
+.bits{font:500 15px var(--mono);letter-spacing:.14em}
+.bits .k{color:var(--accent);background:var(--accent-soft);border-radius:3px;padding:0 1px;font-weight:700}
+.lab2{width:34px;flex:none}
+.cell small{font-size:11px;color:var(--muted)}
+.controls input[type=number]{font:500 14px var(--mono);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="top">
+    <div class="brand"><a href="./" title="Back to the artifacts index">fusion tree guide</a></div>
+    <div class="prog" id="prog" role="tablist" aria-label="Frames"></div>
+  </div>
+
+  <div class="stage" id="stage">
+
+    <!-- 0 start -->
+    <section class="frame solo on" data-title="Start" aria-label="Start">
+      <div>
+        <div class="eyebrow">Fusion tree, one idea at a time</div>
+        <h1>How can a search tree get faster when the machine word gets wider?</h1>
+        <p class="lede">On a <span class="t" data-k="wordram">word RAM</span> every operation on a <i>w</i>-bit integer costs one step. A wider word does more bit work per step. The fusion tree uses that: it finds the left and right neighbour of a key among <i>n</i> keys in about log<sub><i>w</i></sub> <i>n</i> steps. Paired with the <span class="t" data-k="veb">van Emde Boas tree</span> it gives √(log <i>n</i>) steps for every <i>w</i>, so sorting beats <i>n</i>·log <i>n</i>. Hover or tap any dotted word for a plain definition.</p>
+        <ol class="map" aria-label="Jump to a part">
+          <li><button type="button" data-go="1"><span class="n">1</span><b>Many numbers in one word</b>parallel add and compare</button></li>
+          <li><button type="button" data-go="3"><span class="n">2</span><b>Top bit in O(1)</b>blocks of √<i>w</i></button></li>
+          <li><button type="button" data-go="4"><span class="n">3</span><b>The tree</b>branching <i>w</i><sup>1/5</sup></button></li>
+          <li><button type="button" data-go="5"><span class="n">4</span><b>Sketches</b>keep only the bits that matter</button></li>
+          <li><button type="button" data-go="8"><span class="n">5</span><b>Updates</b>blocks and a plain tree</button></li>
+          <li><button type="button" data-go="9"><span class="n">6</span><b>Putting it together</b>√(log <i>n</i>)</button></li>
+        </ol>
+        <p class="hint" style="margin-top:14px">Use the arrow keys or the buttons below to move.</p>
+      </div>
+    </section>
+
+    <!-- 1 packing -->
+    <section class="frame" data-title="Many numbers in one word">
+      <div class="txt">
+        <div class="eyebrow">Step 1 · Fields</div>
+        <h2>Treat a word as an array of small numbers</h2>
+        <p>Cut a <i>w</i>-bit word into blocks of <i>b</i> bits. It is now an array of <i>w</i>/<i>b</i> small numbers, called <span class="t" data-k="field">fields</span>. One addition adds all matching fields at once.</p>
+        <p>To compare, set a <span class="t" data-k="guard">guard bit</span> (a 1 on top of each field) in <i>A</i>, then subtract <i>B</i>. In every field the guard bit survives exactly when that field of <i>A</i> is at least that field of <i>B</i>.</p>
+        <p>The more bits in a word, the more fields one operation handles.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: six fields, one add, one subtract</h4>
+        <div class="controls"><label for="a0">A</label><span id="aIn"></span></div>
+        <div class="controls"><label for="b0">B</label><span id="bIn"></span></div>
+        <div id="m1Rows"></div>
+        <div class="readout" id="m1Out"></div>
+        <p class="hint">Fields are 4 bits wide: 3 bits of value (0 to 7) and a guard bit. Sizes are chosen for the model.</p>
+      </div>
+    </section>
+
+    <!-- 2 multiplication by mask -->
+    <section class="frame" data-title="Multiply by a mask">
+      <div class="txt">
+        <div class="eyebrow">Step 2 · Multiplication copies</div>
+        <h2>Multiplying by a mask copies and adds</h2>
+        <p>Multiplying <i>x</i> by a sum of powers of two means: copy <i>x</i> shifted by each power, then add all copies. The <span class="t" data-k="mask">mask</span> says which shifts to use.</p>
+        <p>Take four bits spaced <i>b</i> apart. Multiply by the mask with a 1 in each of four fields. The copies line up so that one field of the product holds the <b>sum</b> of the four bits.</p>
+        <p>The other fields hold leftovers. They do not disturb the sum because each is smaller than the field is wide. This one trick is behind most of what follows.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: add four bits with one multiplication</h4>
+        <div class="controls" id="m2Bits" role="group" aria-label="Four bits"></div>
+        <div id="m2Rows"></div>
+        <div class="readout" id="m2Out"></div>
+        <p class="hint">Fields are 4 bits wide, shown as one hex digit each.</p>
+      </div>
+    </section>
+
+    <!-- 3 msb -->
+    <section class="frame" data-title="Top bit in O(1)">
+      <div class="txt">
+        <div class="eyebrow">Step 3 · Most significant bit</div>
+        <h2>Find the top bit with blocks of √<i>w</i></h2>
+        <p>The lowest set bit is easy: <code>x XOR (x − 1)</code> leaves 1s up to it. The <span class="t" data-k="msb">top set bit</span> needs a plan.</p>
+        <p>Cut the word into √<i>w</i> blocks of √<i>w</i> bits. Mark which blocks are non-empty (compare with 0 in all blocks at once). Gather the marks into one short number, find its top bit, then find the top bit inside that one block.</p>
+        <p>Both searches run on a number of √<i>w</i> bits: copy it with a mask, compare against 1, 2, 4, … in parallel, count the "at least" answers. Every step is O(1).</p>
+      </div>
+      <div class="demo">
+        <h4>Model: <i>w</i> = 16, blocks of 4</h4>
+        <div class="controls" id="m3Bits" role="group" aria-label="Sixteen bits"></div>
+        <div id="m3Rows"></div>
+        <div class="readout" id="m3Out"></div>
+      </div>
+    </section>
+
+    <!-- 4 tree shape -->
+    <section class="frame" data-title="The tree and its price">
+      <div class="txt">
+        <div class="eyebrow">Step 4 · Shape</div>
+        <h2>A <span class="t" data-k="btree">B-tree</span> that branches <i>B</i> = <i>w</i><sup>1/5</sup> ways</h2>
+        <p>Each node holds <i>B</i> keys and has <i>B</i> + 1 children. Height is about log<sub><i>B</i></sub> <i>n</i>. The whole game is picking the right child in O(1).</p>
+        <p>The keys are <i>w</i> bits long, so <i>B</i> of them do not fit in one word. That is why the √<i>w</i> trick from step 3 is not enough, and why <i>B</i> is the fifth root of <i>w</i> rather than the square root.</p>
+        <p>A tree that beats the binary tree needs a big <i>w</i>: <i>B</i> = 3 needs <i>w</i> ≥ 243, and <i>B</i> = 10 needs 100&nbsp;000-bit words.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: how wide must the word be?</h4>
+        <div class="controls"><label for="m4B">Branching <i>B</i></label><input type="range" id="m4B" min="2" max="20" step="1" value="10"><b id="m4Bv" class="mono">10</b></div>
+        <div id="m4Rows"></div>
+        <div class="readout" id="m4Out"></div>
+        <p class="hint">Illustrative: <i>n</i> = 2<sup>30</sup> keys.</p>
+      </div>
+    </section>
+
+    <!-- 5 sketch -->
+    <section class="frame" data-title="Sketches">
+      <div class="txt">
+        <div class="eyebrow">Step 5 · Sketch</div>
+        <h2>Keep only the bits where neighbours differ</h2>
+        <p>Sorted keys differ from each neighbour at one top bit. Keep just those bits of each key: its <span class="t" data-k="sketch">sketch</span>. With <i>B</i> keys there are at most <i>B</i> − 1 kept bits, so sketches are short and sorted the same way.</p>
+        <p>Search the sketch of <i>x</i> among the key sketches. The sketch with the longest <span class="t" data-k="prefix">common prefix</span> with <i>x</i> tells you which key <i>x</i> follows in the <span class="t" data-k="trie">trie</span>.</p>
+        <p>You cannot stop there. Compare <i>x</i> with that key in full: the top differing bit shows where <i>x</i> leaves the trie, and so which gap it falls in.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: four 8-bit keys, pick <i>x</i></h4>
+        <div class="controls" id="m5Bits" role="group" aria-label="Eight bits of x"></div>
+        <div id="m5Rows"></div>
+        <div class="readout" id="m5Out"></div>
+        <p class="hint">Keys are made up for the model. Kept bits are coloured.</p>
+      </div>
+    </section>
+
+    <!-- 6 building sketch -->
+    <section class="frame" data-title="A sketch in O(1)">
+      <div class="txt">
+        <div class="eyebrow">Step 6 · Building it</div>
+        <h2>Gather scattered bits with two masks</h2>
+        <p>Kept bits sit far apart. Mask them with AND, multiply by a node mask <i>M</i> = 2<sup><i>c</i><sub>1</sub></sup> + … + 2<sup><i>c</i><sub><i>B</i></sub></sup>, then AND with a second mask. Each bit is shifted to land in its own part of a window of <i>B</i><sup>4</sup> bits, in the right order.</p>
+        <p>Pick the <i>c</i><sub><i>i</i></sub> so that every sum <i>b</i><sub><i>i</i></sub> + <i>c</i><sub><i>j</i></sub> differs. No two copies land on one position, so no carries.</p>
+        <p>The search for the <i>c</i><sub><i>i</i></sub> is brute force, done once per node. Fewer than <i>B</i><sup>3</sup> values are forbidden for each, so one always fits.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: three kept bits, window 3<sup>4</sup> = 81</h4>
+        <div class="controls" id="m6Bits" role="group" aria-label="Sixteen bits of x"></div>
+        <div id="m6Rows"></div>
+        <div class="readout" id="m6Out"></div>
+        <p class="hint">Illustrative: <i>B</i> = 3, kept bit positions 3, 9, 14 of a 16-bit word. <i>c</i> values come from a greedy search.</p>
+      </div>
+    </section>
+
+    <!-- 7 one node -->
+    <section class="frame" data-title="One node, O(1) steps">
+      <div class="txt">
+        <div class="eyebrow">Step 7 · A node visit</div>
+        <h2>Choosing the child takes a fixed number of steps</h2>
+        <p>A node stores its <i>B</i> keys, their sketches and the mask <i>M</i>, all prepared in advance.</p>
+        <p>When <i>x</i> arrives: build its sketch, copy it <i>B</i> times, compare with all stored sketches in one subtraction, count the answers, compare <i>x</i> with the chosen key and find the top differing bit. Move to the child.</p>
+        <p>There are many steps, and each one is O(1). None of them loops over the <i>B</i> keys or the <i>w</i> bits.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: step through a node visit</h4>
+        <div class="controls"><button type="button" id="m7p">← step</button><button type="button" id="m7n">step →</button></div>
+        <div id="m7Rows"></div>
+        <div class="readout" id="m7Out"></div>
+      </div>
+    </section>
+
+    <!-- 8 updates -->
+    <section class="frame" data-title="Updates in blocks">
+      <div class="txt">
+        <div class="eyebrow">Step 8 · Add and remove</div>
+        <h2>Rebuilding a node is slow, so batch the keys</h2>
+        <p>Changing one key means rebuilding the sketches and the mask <i>M</i>: about <i>B</i><sup>5</sup> work per node. That is too much per insert.</p>
+        <p>Instead, split the keys into blocks of about <i>B</i><sup>5</sup>. Keep one <span class="t" data-k="rep">representative</span> per block in the fusion tree. Inside a block use a plain balanced binary tree (for example a <span class="t" data-k="rb">red-black tree</span>). Split blocks that grow and merge blocks that shrink, as in a B-tree. The rebuild cost is then <span class="t" data-k="amort">amortized</span> away.</p>
+        <p>A search costs log<sub><i>B</i></sub> <i>n</i> plus log <i>B</i><sup>5</sup>, which is O(log<sub><i>B</i></sub> <i>n</i> + log <i>B</i>).</p>
+      </div>
+      <div class="demo">
+        <h4>Model: cost of one update</h4>
+        <div class="controls"><label for="m8k">log<sub>2</sub> <i>B</i></label><input type="range" id="m8k" min="2" max="20" step="1" value="8"><b id="m8kv" class="mono">8</b></div>
+        <div id="m8Rows"></div>
+        <div class="readout" id="m8Out"></div>
+        <p class="hint">Illustrative: <i>n</i> = 2<sup>40</sup> keys, steps counted without constants.</p>
+      </div>
+    </section>
+
+    <!-- 9 combine -->
+    <section class="frame" data-title="√(log n) for every w">
+      <div class="txt">
+        <div class="eyebrow">Step 9 · Combine</div>
+        <h2>Pick the better of two trees</h2>
+        <p>Choose <i>B</i> = 2<sup>√log <i>n</i></sup>. Then log<sub><i>B</i></sub> <i>n</i> = √log <i>n</i> and log <i>B</i> = √log <i>n</i>, so a query costs about √log <i>n</i>.</p>
+        <p>This works only if <i>B</i> ≤ <i>w</i><sup>1/5</sup>, that is <i>w</i> ≥ 2<sup>5√log <i>n</i></sup>. For a smaller <i>w</i> use the van Emde Boas tree: log <i>w</i> is at most 5√log <i>n</i>.</p>
+        <p>Either way the structure costs O(√log <i>n</i>). Sorting with it takes <i>n</i>√log <i>n</i> instead of <i>n</i> log <i>n</i>.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: which tree wins?</h4>
+        <div class="controls"><label for="m9L">log<sub>2</sub> <i>n</i></label><input type="range" id="m9L" min="9" max="64" step="1" value="36"><b id="m9Lv" class="mono">36</b></div>
+        <div class="controls"><label for="m9k">log<sub>2</sub> <i>w</i></label><input type="range" id="m9k" min="4" max="45" step="1" value="20"><b id="m9kv" class="mono">20</b></div>
+        <div id="m9Rows"></div>
+        <div class="readout" id="m9Out"></div>
+        <p class="hint">Illustrative: step counts without constants. Real machines have <i>w</i> ≤ 64.</p>
+      </div>
+    </section>
+
+    <!-- 10 summary -->
+    <section class="frame solo" data-title="Summary">
+      <div>
+        <div class="eyebrow">Summary</div>
+        <h2>From a wide word to √(log <i>n</i>)</h2>
+        <div class="recap" style="margin-top:12px">
+          <div><b>Fields</b>A word is an array of small numbers. One add or subtract works on all of them.</div>
+          <div><b>Mask multiplication</b>Copies a number at chosen shifts and adds them. It sums bits and gathers bits.</div>
+          <div><b>Top bit</b>Blocks of √<i>w</i>: find the non-empty block, then the bit in it. O(1).</div>
+          <div><b>The tree</b>A B-tree with <i>B</i> = <i>w</i><sup>1/5</sup>. Height log<sub><i>B</i></sub> <i>n</i>. Needs very wide words.</div>
+          <div><b>Sketch</b>Keep only the bits where sorted keys differ. Search the short sketches, then fix up with one full comparison.</div>
+          <div><b>Node visit</b>Mask, multiply, compare in parallel, find the top bit: a fixed number of O(1) steps.</div>
+          <div><b>Updates</b>Blocks of about <i>B</i><sup>5</sup> keys with one representative each, and a plain tree inside.</div>
+          <div><b>Combined</b><i>B</i> = 2<sup>√log <i>n</i></sup> for large <i>w</i>, van Emde Boas for small <i>w</i>: O(√log <i>n</i>) always.</div>
+        </div>
+        <p class="src">Based on a lecture on the fusion tree in the word-RAM model. The key sets, positions, <i>n</i> values and step counts in the models are illustrative, not from the lecture. Constants are left out. The "Real machines" note in step 9 is added, not from the lecture.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="bottom">
+    <button class="nav" id="prev" type="button">← Back</button>
+    <div class="ct" id="ct"></div>
+    <span class="kbd">← → keys</span>
+    <button class="nav primary" id="next" type="button">Next →</button>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+<script>
+(function(){
+function $(id){return document.getElementById(id);}
+function bin(v,n){return Number(v).toString(2).padStart(n,"0");}
+function cell(t,c){return '<span class="cell'+(c?" "+c:"")+'">'+t+'</span>';}
+function row(lab,cells){return '<div class="rowlab">'+lab+'</div><div class="cells">'+cells+'</div>';}
+function bar(lab,pct,cls,val){return '<div class="barrow"><span class="lab">'+lab+'</span><span class="bw"><span class="bar '+(cls||"")+'" style="width:'+Math.max(1.5,Math.min(100,pct))+'%"></span></span><b class="mono">'+val+'</b></div>';}
+function mkToggles(id,n,state,onchange,gap){
+  var box=$(id);
+  for(var i=n-1;i>=0;i--){(function(i){
+    var b=document.createElement("button");b.type="button";b.id=id+"_"+i;b.title="bit "+i;
+    function paint(){b.textContent=state[i]?"1":"0";b.setAttribute("aria-pressed",state[i]?"true":"false");}
+    b.onclick=function(){state[i]=state[i]?0:1;paint();onchange();};
+    paint();if(gap&&i%gap===0&&i>0)b.style.marginRight="10px";box.appendChild(b);
+  })(i);}
+}
+
+/* ---------- glossary ---------- */
+var G={
+wordram:["Word RAM","A machine model: memory is an array of cells, each a w-bit integer. Add, subtract, multiply, divide, shifts and bit operations on whole words each cost one step."],
+veb:["van Emde Boas tree","A search tree for w-bit integers. It adds, removes and finds the left or right neighbour of a key in about log w steps."],
+o1:["O(1)","Constant time: a fixed number of steps, whatever the input size."],
+field:["Field","A block of b bits inside a word, treated as one small number."],
+guard:["Guard bit","An extra top bit in each field, set to 1 before a subtraction. It stays 1 only if no borrow reached it, which means the field of A was at least the field of B."],
+mask:["Mask","A fixed number used to pick bits (with AND) or, in a multiplication, to say which shifted copies to add."],
+xor:["XOR","Bit-wise operation: each result bit is 1 where the two input bits differ."],
+and:["AND","Bit-wise operation: each result bit is 1 only where both input bits are 1. With a mask it keeps chosen bits and zeroes the rest."],
+msb:["Top set bit","The highest bit equal to 1 (most significant bit). Its position is the integer part of log2 of the number."],
+btree:["B-tree","A balanced search tree where each node holds many keys and has one more child than keys. It stays balanced by splitting full nodes and merging small ones."],
+sketch:["Sketch","A short version of a key that keeps only a few chosen bits. Here: the bits where sorted neighbours first differ."],
+prefix:["Common prefix","The leading bits that two numbers share."],
+trie:["Trie","A tree of bits: each level branches on the next bit, 0 or 1. Keys are paths from the root."],
+rep:["Representative","One key that stands for a whole block of keys in the upper tree."],
+rb:["Red-black tree","A balanced binary search tree. Search, insert and delete take time proportional to the log of its size."],
+amort:["Amortized","Averaged over a long run of operations. A rare expensive step is paid for by many cheap ones."]
+};
+var PAT=[["wordram",/word RAM/],["veb",/van Emde Boas(?: tree)?/],["o1",/O\(1\)/],["guard",/[Gg]uard bits?/],["field",/[Ff]ields?/],["mask",/[Mm]asks?/],["xor",/XOR/],["and",/\bAND\b/],["msb",/[Tt]op set bit|[Tt]op bit/],["btree",/B-tree/],["sketch",/[Ss]ketch(?:es)?/],["prefix",/common prefix/],["trie",/[Tt]rie\b/],["rep",/representative/],["rb",/red-black tree/],["amort",/amortized/]];
+var big=new RegExp(PAT.map(function(p){return "("+p[1].source+")";}).join("|"),"g");
+function wrap(root){
+  var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
+    var p=n.parentNode; if(!n.nodeValue.trim())return NodeFilter.FILTER_REJECT;
+    if(p.closest&&p.closest(".t,script,style,input,select,option,svg,.controls button,.prog,.bottom"))return NodeFilter.FILTER_REJECT;
+    return NodeFilter.FILTER_ACCEPT;}}),list=[],n;
+  while((n=w.nextNode()))list.push(n);
+  list.forEach(function(n){
+    var s=n.nodeValue,m,last=0,out=null;big.lastIndex=0;
+    while((m=big.exec(s))){
+      var g=-1;for(var i=1;i<m.length;i++){if(m[i]!==undefined){g=i-1;break;}}
+      if(g<0||m[0]==="")continue;
+      var key=PAT[g][0];
+      if((key==="field"||key==="mask"||key==="sketch")&&/[A-Za-z]/.test(s.charAt(m.index-1)||" "))continue;
+      if(!out)out=document.createDocumentFragment();
+      out.appendChild(document.createTextNode(s.slice(last,m.index)));
+      var sp=document.createElement("span");sp.className="t";sp.dataset.k=key;sp.textContent=m[0];
+      sp.setAttribute("tabindex","0");sp.setAttribute("aria-label",m[0]+": "+G[key][1]);
+      out.appendChild(sp);last=m.index+m[0].length;
+    }
+    if(out){out.appendChild(document.createTextNode(s.slice(last)));n.parentNode.replaceChild(out,n);}
+  });
+  root.querySelectorAll(".t[data-k]").forEach(function(el){
+    if(!el.hasAttribute("tabindex")){var g=G[el.dataset.k];if(!g)return;el.setAttribute("tabindex","0");el.setAttribute("aria-label",el.textContent+": "+g[1]);}
+  });
+}
+var tip=$("tip");
+function show(el){
+  var g=G[el.dataset.k]; if(!g)return;
+  tip.innerHTML="<b></b><span></span>"; tip.firstChild.textContent=g[0]; tip.lastChild.textContent=g[1];
+  tip.classList.add("on");
+  var r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+  var x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2));
+  var y=r.top-h-8; if(y<8)y=r.bottom+8;
+  tip.style.left=x+"px"; tip.style.top=y+"px";
+}
+function hide(){tip.classList.remove("on");}
+function termOf(e){return e.target.closest&&e.target.closest(".t[data-k]");}
+document.addEventListener("mouseover",function(e){var t=termOf(e); if(t)show(t);});
+document.addEventListener("mouseout",function(e){if(termOf(e))hide();});
+document.addEventListener("focusin",function(e){var t=termOf(e); if(t)show(t);});
+document.addEventListener("focusout",hide);
+document.addEventListener("click",function(e){var t=termOf(e); if(t)show(t); else hide();});
+document.addEventListener("scroll",hide,true);
+
+/* ---------- deck navigation ---------- */
+var frames=[].slice.call(document.querySelectorAll(".frame")), cur=0, prog=$("prog");
+frames.forEach(function(fr,i){
+  var b=document.createElement("button"); b.type="button"; b.title=(i+1)+". "+fr.dataset.title;
+  b.setAttribute("aria-label","Go to frame "+(i+1)+": "+fr.dataset.title);
+  b.onclick=function(){go(i);}; prog.appendChild(b);
+});
+function go(i,noHash){
+  cur=Math.max(0,Math.min(frames.length-1,i));
+  frames.forEach(function(fr,k){fr.classList.toggle("on",k===cur);});
+  [].forEach.call(prog.children,function(b,k){
+    if(k===cur)b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
+    b.classList.toggle("done",k<cur);
+  });
+  $("ct").innerHTML="<b>"+(cur+1)+"</b> / "+frames.length+" · "+frames[cur].dataset.title;
+  $("prev").disabled=cur===0; $("next").disabled=cur===frames.length-1;
+  frames[cur].scrollTop=0; hide();
+  if(!noHash){try{history.replaceState(null,"","#step-"+(cur+1));}catch(e){}}
+}
+$("prev").onclick=function(){go(cur-1);};
+$("next").onclick=function(){go(cur+1);};
+document.addEventListener("keydown",function(e){
+  var tg=e.target.tagName; if(tg==="INPUT"||tg==="SELECT"||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==="ArrowRight"||e.key==="PageDown"){go(cur+1);e.preventDefault();}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){go(cur-1);e.preventDefault();}
+  else if(e.key==="Home"){go(0);}
+  else if(e.key==="End"){go(frames.length-1);}
+  else if(e.key==="Escape")hide();
+});
+document.querySelectorAll("[data-go]").forEach(function(b){b.onclick=function(){go(+b.dataset.go);};});
+function fromHash(){var m=/^#step-(\d+)$/.exec(location.hash); go(m?+m[1]-1:0,true);}
+addEventListener("hashchange",fromHash);
+
+/* ---------- model 1: fields, parallel add and compare ---------- */
+var A=[5,2,7,0,3,6],Bv=[3,4,7,1,2,6];
+function mkInputs(id,arr,pre){
+  var box=$(id);
+  arr.forEach(function(v,i){
+    var inp=document.createElement("input");inp.type="number";inp.min=0;inp.max=7;inp.value=v;inp.id=pre+i;
+    inp.setAttribute("aria-label",pre.toUpperCase()+" field "+(i+1));inp.style.width="3.2em";inp.style.marginRight="4px";
+    inp.oninput=function(){var x=parseInt(inp.value,10);if(isNaN(x))x=0;arr[i]=Math.max(0,Math.min(7,x));m1();};
+    box.appendChild(inp);
+  });
+}
+function word(arr){var w=0n;arr.forEach(function(v){w=(w<<4n)|BigInt(v);});return w;}
+function fld(W,i){return Number((W>>BigInt(4*(5-i)))&15n);}
+function m1(){
+  var WA=word(A),WB=word(Bv),G6=0x888888n,S=WA+WB,R=(WA|G6)-WB,sc="",rc="",ac="",bc="",ge=0;
+  for(var i=0;i<6;i++){
+    ac+=cell(bin(A[i],4)+"<br><small>"+A[i]+"</small>","acc");bc+=cell(bin(Bv[i],4)+"<br><small>"+Bv[i]+"</small>","acc");
+    sc+=cell(bin(fld(S,i),4)+"<br><small>"+fld(S,i)+"</small>","gd");
+    var r=fld(R,i),ok=r>=8;if(ok)ge++;
+    rc+=cell(bin(r,4)+"<br><small>"+(ok?"A ≥ B":"A &lt; B")+"</small>",ok?"gd":"wrn");
+  }
+  $("m1Rows").innerHTML=row("A + B: six sums in one add",sc)+row("(A with guard bits) − B: top bit of each field is the answer",rc);
+  wrap($("m1Rows"));
+  $("m1Out").textContent="One add: 6 sums. One subtract: 6 comparisons, "+ge+" of 6 say A ≥ B. A word of "+(6*4)+" bits, fields of 4.";
+}
+mkInputs("aIn",A,"a");mkInputs("bIn",Bv,"b");m1();
+
+/* ---------- model 2: sum bits by multiplying ---------- */
+var X2=[1,0,1,1];
+function m2(){
+  var X=0n;for(var i=0;i<4;i++)if(X2[i])X|=1n<<BigInt(4*i);
+  var P=X*0x1111n,xc="",mc="",pc="",sum=0;
+  for(var i=3;i>=0;i--){xc+=cell(X2[i],X2[i]?"acc":"zero");mc+=cell(1,"acc");sum+=X2[i];}
+  for(var k=6;k>=0;k--){var d=Number((P>>BigInt(4*k))&15n);pc+=cell(d.toString(16),k===3?"gd":"zero");}
+  $("m2Rows").innerHTML=row("x: four bits, 4 apart (field 3 … field 0)",xc)+row("mask: a 1 in each field",mc)+row("x × mask (field 6 … field 0): field 3 is the sum",pc);
+  wrap($("m2Rows"));
+  $("m2Out").textContent="Field 3 = "+Number((P>>12n)&15n)+" = sum of the four bits ("+sum+"). Every field is at most 4, so no carry reaches field 3.";
+}
+mkToggles("m2Bits",4,X2,m2);m2();
+
+/* ---------- model 3: top bit with blocks ---------- */
+var X3=[];for(var q=0;q<16;q++)X3[q]=0;X3[9]=1;X3[6]=1;
+function powCount(v,n){var c=0;for(var j=0;j<n;j++)if(v>=(1<<j))c++;return c;}
+function m3(){
+  var v=0;for(var i=0;i<16;i++)if(X3[i])v|=1<<i;
+  var blk=[],F=0,bc="",fc="",top=-1;
+  for(var k=0;k<4;k++){blk[k]=(v>>(4*k))&15;if(blk[k])F|=1<<k;}
+  if(v===0){
+    for(var k=3;k>=0;k--){bc+=cell(bin(blk[k],4),"zero");fc+=cell(0,"zero");}
+    $("m3Rows").innerHTML=row("blocks (high … low)",bc)+row("non-empty?",fc);wrap($("m3Rows"));
+    $("m3Out").textContent="The word is 0: no set bit.";return;
+  }
+  var c1=powCount(F,4),bi=c1-1,c2=powCount(blk[bi],4),pos=bi*4+c2-1;
+  for(var k=3;k>=0;k--){bc+=cell(bin(blk[k],4),k===bi?"gd":(blk[k]?"acc":"zero"));fc+=cell(blk[k]?1:0,k===bi?"gd":(blk[k]?"acc":"zero"));}
+  $("m3Rows").innerHTML=row("blocks (high … low), top non-empty block in green",bc)+row("non-empty? (gathered into the number "+bin(F,4)+")",fc)+
+   '<div class="card mono" style="font-size:13px">gathered marks '+bin(F,4)+' = '+F+': at least 1, 2, 4, 8 → '+c1+' yes, so top block is '+bi+'<br>block '+bi+' = '+bin(blk[bi],4)+' = '+blk[bi]+': at least 1, 2, 4, 8 → '+c2+' yes, so top bit in block is '+(c2-1)+'</div>';
+  wrap($("m3Rows"));
+  $("m3Out").textContent="Top set bit: block "+bi+" × 4 + "+(c2-1)+" = bit "+pos+". Two searches inside √w = 4 bits, no loop over the 16.";
+}
+mkToggles("m3Bits",16,X3,m3,4);m3();
+
+/* ---------- model 4: width needed ---------- */
+function m4(){
+  var B=+$("m4B").value;$("m4Bv").textContent=B;
+  var h=Math.ceil(30/Math.log2(B)),w=Math.pow(B,5);
+  $("m4Rows").innerHTML=bar("binary tree",100,"mut","30 levels")+bar("B = "+B,h/30*100,"",h+" levels");
+  $("m4Out").textContent="B = "+B+" needs w ≥ B⁵ = "+w.toLocaleString("en-US")+" bits. Height: "+h+" levels instead of 30.";
+}
+$("m4B").oninput=m4;m4();
+
+/* ---------- model 5: sketch search ---------- */
+var K5=[0x52,0x59,0x67,0x94],KP=[7,5,3],X5=[];for(var q=0;q<8;q++)X5[q]=0;X5[3]=1;
+function sk(k){var a=0;KP.forEach(function(p){a=(a<<1)|((k>>p)&1);});return a;}
+function lcp3(a,b){var n=0;for(var i=2;i>=0;i--){if(((a>>i)&1)===((b>>i)&1))n++;else break;}return n;}
+function msbn(v){return 31-Math.clz32(v);}
+function bitsHtml(v){var s="";for(var p=7;p>=0;p--){var b=(v>>p)&1;s+=KP.indexOf(p)>=0?'<span class="k">'+b+'</span>':b;}return '<span class="bits">'+s+'</span>';}
+function gapText(g){return g===0?"before k1":(g===K5.length?"after k"+K5.length:"between k"+g+" and k"+(g+1));}
+function m5(){
+  var x=0;for(var i=0;i<8;i++)if(X5[i])x|=1<<i;
+  var xs=sk(x),sks=K5.map(sk),rs=sks.filter(function(s){return s<xs;}).length;
+  var truth=K5.filter(function(k){return k<x;}).length;
+  var cands=[];if(rs-1>=0)cands.push(rs-1);if(rs<K5.length)cands.push(rs);
+  var best=cands[0];cands.forEach(function(c){if(lcp3(xs,sks[c])>lcp3(xs,sks[best]))best=c;});
+  var y=K5[best],res,detail;
+  if(x===y){res=truth;detail="x equals k"+(best+1)+".";}
+  else{
+    var d=msbn(x^y),bit=(x>>d)&1,idx=[];
+    K5.forEach(function(k,i){if((k>>(d+1))===(x>>(d+1)))idx.push(i);});
+    res=bit?Math.max.apply(null,idx)+1:Math.min.apply(null,idx);
+    detail="x XOR k"+(best+1)+" has its top 1 at bit "+d+"; x has "+bit+" there, so x is "+(bit?"above":"below")+" every key sharing the bits above it (k"+(idx[0]+1)+(idx.length>1?"…k"+(idx[idx.length-1]+1):"")+").";
+  }
+  var h="";
+  K5.forEach(function(k,i){h+='<div class="lvl"><span class="lab2 mono">k'+(i+1)+'</span>'+bitsHtml(k)+'<span class="mono hint">&nbsp;sketch '+bin(sks[i],3)+'</span></div>';});
+  h+='<div class="lvl"><span class="lab2 mono"><b>x</b></span>'+bitsHtml(x)+'<span class="mono hint">&nbsp;sketch '+bin(xs,3)+'</span></div>';
+  h+='<div class="card" style="font-size:13px">1. Sketch search: x′ = '+bin(xs,3)+' falls '+gapText(rs)+'.<br>2. Longer common prefix with x′: k'+(best+1)+' (sketch '+bin(sks[best],3)+', '+lcp3(xs,sks[best])+' bits).<br>3. '+detail+'</div>';
+  $("m5Rows").innerHTML=h;wrap($("m5Rows"));
+  $("m5Out").textContent="Sketch search alone: "+gapText(rs)+". After the full comparison: "+gapText(res)+(res===truth?" (matches a plain search).":" (does not match: bug).")+(rs===res?"":" The second step was needed.");
+}
+mkToggles("m5Bits",8,X5,m5,4);m5();
+
+/* ---------- model 6: building a sketch ---------- */
+var B6=[3,9,14],C6=[],S6=16,P6=27;
+(function(){
+  var used=[];
+  for(var i=0;i<3;i++){
+    var lo=Math.max(0,S6+P6*i-B6[i]);
+    for(var c=lo;c<lo+P6;c++){
+      var sums=B6.map(function(b){return b+c;}),ok=true;
+      sums.forEach(function(s){if(used.indexOf(s)>=0)ok=false;});
+      if(ok){C6[i]=c;sums.forEach(function(s){used.push(s);});break;}
+    }
+  }
+})();
+var X6=[];for(var q=0;q<16;q++)X6[q]=0;[14,12,9,5,3,0].forEach(function(p){X6[p]=1;});
+function strip(set,N,hl){
+  var s='<svg class="chart" viewBox="0 0 '+N*8+' 20" role="img" aria-label="bit strip"><line x1="0" y1="18" x2="'+N*8+'" y2="18" stroke="var(--line)"/>';
+  set.forEach(function(p){s+='<rect x="'+(N-1-p)*8+'" y="3" width="7" height="13" rx="1.5" style="fill:var(--'+(hl(p)||"muted")+')"/>';});
+  return s+"</svg>";
+}
+function m6(){
+  var X=0n;for(var i=0;i<16;i++)if(X6[i])X|=1n<<BigInt(i);
+  var K=0n,M=0n,M2=0n;
+  for(var i=0;i<3;i++){K|=1n<<BigInt(B6[i]);M|=1n<<BigInt(C6[i]);M2|=1n<<BigInt(B6[i]+C6[i]);}
+  var Xm=X&K,P=Xm*M,Sk=P&M2,N=1,i;
+  B6.forEach(function(b){C6.forEach(function(c){N=Math.max(N,b+c+1);});});
+  function setBits(v){var a=[];for(var p=0;p<N;p++)if((v>>BigInt(p))&1n)a.push(p);return a;}
+  var tgt=B6.map(function(b,i){return b+C6[i];});
+  var raw=setBits(X),kept=setBits(Xm),prod=setBits(P),sket=setBits(Sk),kp=B6;
+  var val="",direct="";
+  for(i=2;i>=0;i--){val+=(Sk>>BigInt(tgt[i]))&1n?"1":"0";direct+=(X>>BigInt(B6[i]))&1n?"1":"0";}
+  var pc=0;kept.forEach(function(){pc++;});
+  $("m6Rows").innerHTML=
+   '<div class="rowlab">x (kept bits 3, 9, 14 in blue)</div>'+strip(raw,N,function(p){return kp.indexOf(p)>=0?"accent":"";})+
+   '<div class="rowlab">after AND with the first mask</div>'+strip(kept,N,function(){return "accent";})+
+   '<div class="rowlab">× M: '+pc+' kept bits become '+pc*3+' copies (green: lands in its own part, orange: stray copy)</div>'+strip(prod,N,function(p){return tgt.indexOf(p)>=0?"good":"warn";})+
+   '<div class="rowlab">after AND with the second mask: the sketch, in order</div>'+strip(sket,N,function(){return "good";});
+  wrap($("m6Rows"));
+  $("m6Out").textContent="c = ("+C6.join(", ")+"). Sketch = "+val+(val===direct?" = bits 14, 9, 3 of x.":" (mismatch).")+" Product has "+prod.length+" set bits = 3 × "+pc+": "+(prod.length===pc*3?"no two copies collided.":"collision.");
+}
+mkToggles("m6Bits",16,X6,m6,4);m6();
+
+/* ---------- model 7: one node visit ---------- */
+var S7=["Mask x with AND to keep only the interesting bits.","Multiply by the node mask M and AND again: the sketch x′ of x.","Multiply x′ by a mask of 1s: B copies side by side.","Subtract from the stored sketches (with guard bits): B comparisons in one operation.","Add the guard bits with one more multiplication: the place of x′ among the sketches.","Compare x with the chosen key in full and find the top differing bit (step 3).","From that bit, pick the gap and the child. Move down one level."];
+var c7=S7.length-1;
+function m7(){
+  var h='<div class="stack">';
+  S7.forEach(function(s,i){h+='<div class="card" style="margin:0;'+(i===c7?"border-color:var(--accent);background:var(--accent-soft)":(i<c7?"":"opacity:.55"))+'"><b class="mono">'+(i+1)+'</b> '+s+'</div>';});
+  $("m7Rows").innerHTML=h+"</div>";wrap($("m7Rows"));
+  $("m7p").disabled=c7===0;$("m7n").disabled=c7===S7.length-1;
+  $("m7Out").textContent="Stage "+(c7+1)+" of "+S7.length+". Each stage is a fixed number of word operations; none depends on B or w.";
+}
+$("m7p").onclick=function(){c7=Math.max(0,c7-1);m7();};$("m7n").onclick=function(){c7=Math.min(S7.length-1,c7+1);m7();};m7();
+
+/* ---------- model 8: update cost ---------- */
+function m8(){
+  var k=+$("m8k").value;$("m8kv").textContent=k;
+  var reb=5*k,blk=40/k+k,bin2=40,mx=Math.max(reb,blk,bin2);
+  function lg(v){return Math.log2(v+1);}
+  var fm=function(l){return l<=40?Math.round(Math.pow(2,l)).toLocaleString("en-US"):"2^"+l;};
+  $("m8Rows").innerHTML=bar("rebuild node per insert",lg(Math.pow(2,reb))/lg(Math.pow(2,mx))*100,"bad","B⁵ = "+fm(reb))+bar("blocks + plain tree",lg(blk)/lg(Math.pow(2,mx))*100,"","≈ "+blk.toFixed(1))+bar("plain binary tree",lg(bin2)/lg(Math.pow(2,mx))*100,"mut","40");
+  $("m8Out").textContent="B = 2^"+k+": rebuild ≈ "+(reb<=40?fm(reb):"2^"+reb)+" steps per insert; blocks: "+(40/k).toFixed(1)+" (levels) + "+k+" (inside a block, constant dropped) = "+blk.toFixed(1)+". Bars use a log scale.";
+}
+$("m8k").oninput=m8;m8();
+
+/* ---------- model 9: combine ---------- */
+function m9(){
+  var L=+$("m9L").value,k=+$("m9k").value;$("m9Lv").textContent=L;$("m9kv").textContent=k;
+  var r=Math.sqrt(L),T=5*r,fus=2*r,okF=k>=T,use=okF?"fusion":"veb",cost=okF?fus:k;
+  $("m9Rows").innerHTML=bar("binary tree: log n",L/L*100,"mut",L)+bar("van Emde Boas: log w",k/L*100,use==="veb"?"":"mut",k)+bar("fusion tree: 2√log n",fus/L*100,use==="fusion"?"":"mut",fus.toFixed(1)+(okF?"":" (w too small)"));
+  wrap($("m9Rows"));
+  $("m9Out").textContent=(okF?"Fusion tree: log w = "+k+" ≥ 5√log n = "+T.toFixed(1)+", so B = 2^"+r.toFixed(1)+" fits. Cost ≈ "+fus.toFixed(1):"van Emde Boas tree: log w = "+k+" < 5√log n = "+T.toFixed(1)+". Cost ≈ "+k)+" = "+(cost/r).toFixed(1)+" × √log n ("+r.toFixed(1)+").";
+}
+$("m9L").oninput=m9;$("m9k").oninput=m9;m9();
+
+wrap(document.querySelector(".stage"));
+fromHash();
+})();
+</script>
+</body>
+</html>

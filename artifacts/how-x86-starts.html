@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How an x86 CPU Starts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a one-frame-at-a-time guide. Each frame is a wide two-column screen, prose left and a live model right, sized to fit without scrolling. */
+:root{
+  --bg:#f3f4f1; --panel:#ffffff; --ink:#1a1f24; --muted:#58626c; --line:#d8dcd6;
+  --accent:#0a6a6e; --accent-soft:#d7ecec; --warn:#a85d00; --warn-soft:#f6e6cf; --bad:#b3261e; --bad-soft:#f7dcd9; --good:#1d7440; --good-soft:#d9eddf;
+  --display:"IBM Plex Sans",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#101417; --panel:#181e22; --ink:#e5e9e6; --muted:#9aa5ad; --line:#2d363c;
+    --accent:#52c4c0; --accent-soft:#17383a; --warn:#e5a04a; --warn-soft:#3b2c14; --bad:#f08a82; --bad-soft:#40201d; --good:#6fcf92; --good-soft:#173324;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101417; --panel:#181e22; --ink:#e5e9e6; --muted:#9aa5ad; --line:#2d363c;
+  --accent:#52c4c0; --accent-soft:#17383a; --warn:#e5a04a; --warn-soft:#3b2c14; --bad:#f08a82; --bad-soft:#40201d; --good:#6fcf92; --good-soft:#173324;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+body{background:var(--bg);color:var(--ink);font:400 clamp(15px,1.2vw,19px)/1.55 var(--body);overflow:hidden}
+.deck{height:100%;display:flex;flex-direction:column;max-width:1500px;margin:0 auto;padding:0 clamp(16px,3vw,48px)}
+.top{display:flex;align-items:center;gap:16px;padding:14px 0 10px}
+.brand{font:500 13px var(--mono);color:var(--accent);white-space:nowrap}
+.brand a{color:inherit;text-decoration:none}
+.prog{display:flex;gap:6px;flex:1;min-width:0}
+.prog button{flex:1;height:8px;padding:0;border:0;border-radius:4px;background:var(--line);cursor:pointer}
+.prog button:hover{background:var(--muted)}
+.prog button[aria-current="step"]{background:var(--accent)}
+.prog button.done{background:var(--accent-soft)}
+.stage{flex:1;min-height:0;position:relative}
+.frame{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:center;overflow:auto;padding:8px 2px}
+.frame.on{display:grid}
+.frame.solo{grid-template-columns:minmax(0,1fr);align-content:center}
+.txt{max-width:56ch}
+.eyebrow{font:500 13px var(--mono);color:var(--accent);margin-bottom:8px;letter-spacing:.02em}
+h1{font:600 clamp(32px,4.4vw,64px)/1.05 var(--display);margin:0 0 16px;letter-spacing:-0.015em;text-wrap:balance}
+h2{font:600 clamp(24px,2.8vw,40px)/1.15 var(--display);margin:0 0 14px;text-wrap:balance;letter-spacing:-0.01em}
+p{margin:0 0 12px}
+.lede{font-size:1.15em;color:var(--muted);max-width:60ch}
+code,.mono{font-family:var(--mono);font-size:.9em}
+.hint{font-size:.85em;color:var(--muted)}
+.bottom{display:flex;align-items:center;gap:12px;padding:10px 0 16px;border-top:1px solid var(--line)}
+.bottom .ct{font:500 13px var(--mono);color:var(--muted);flex:1;text-align:center}
+.bottom .ct b{color:var(--ink)}
+.nav{font:500 15px var(--body);padding:9px 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.nav:hover:not(:disabled){border-color:var(--accent)}
+.nav.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.nav:disabled{opacity:.35;cursor:default}
+.kbd{font:12px var(--mono);color:var(--muted)}
+
+/* glossary */
+.t{border-bottom:1.5px dotted var(--accent);cursor:help;white-space:nowrap}
+.t:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+#tip{position:fixed;z-index:50;max-width:min(320px,calc(100vw - 24px));background:var(--ink);color:var(--bg);padding:9px 12px;border-radius:8px;font:400 14px/1.45 var(--body);box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+#tip b{display:block;font-weight:600;margin-bottom:2px}
+
+/* overview */
+.pipe{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 0;padding:0;list-style:none}
+.pipe li{flex:1 1 150px}
+.pipe button{display:block;width:100%;height:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);background:var(--panel);border-radius:10px;color:inherit;font:400 14px/1.35 var(--body);cursor:pointer}
+.pipe button:hover{border-color:var(--accent)}
+.pipe b{display:block;font-size:16px;margin:2px 0}
+.pipe .n{font:500 12px var(--mono);color:var(--accent)}
+
+/* demos */
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,1.6vw,22px);min-width:0}
+.demo h4{margin:0 0 2px;font:600 15px var(--display)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.controls button,select{font:500 14px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.controls button:hover{border-color:var(--accent)}
+.controls button[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);flex:1 1 160px;min-width:120px}
+.readout{font:500 13px/1.45 var(--mono);padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin-top:10px}
+.scroll{overflow-x:auto;padding-bottom:2px}
+.bytes{display:grid;grid-template-columns:repeat(16,minmax(28px,1fr));gap:3px;min-width:500px}
+.byte{font:500 12px var(--mono);text-align:center;padding:6px 0;border-radius:5px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+.byte.use{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.byte.waste{background:var(--bad-soft);border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.blk{font:500 12px var(--mono);color:var(--muted);margin:8px 0 3px}
+.chip{font:500 11px var(--mono);text-align:center;border-radius:5px;padding:3px 0;border:1px solid var(--line);background:var(--bg);color:var(--muted)}
+.chip.ok{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.chip.no{opacity:.35;text-decoration:line-through}
+.ins{font:500 11px var(--mono);text-align:center;border-radius:5px;padding:5px 2px;background:var(--accent-soft);border:1px solid var(--accent);overflow-wrap:anywhere}
+.ins:nth-child(even){background:var(--warn-soft);border-color:var(--warn)}
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.node{padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+.node.hit{background:var(--good-soft);border-color:var(--good)}
+.node.miss{background:var(--bad-soft);border-color:var(--bad)}
+.node.skip{opacity:.4}
+.arrow{color:var(--muted)}
+.uops{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.uop{padding:8px 11px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);font:500 13px var(--mono)}
+.gantt{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:5px 10px;align-items:center;margin-top:10px}
+.gl{font:500 12px var(--mono);overflow-wrap:anywhere}
+.gt{position:relative;height:20px;background:var(--bg);border:1px solid var(--line);border-radius:4px}
+.gb{position:absolute;top:2px;bottom:2px;border-radius:3px;min-width:3px;background:var(--accent)}
+.gb.slow{background:var(--bad)}
+.gb.b2{background:var(--warn)}
+.axis{grid-column:2;display:flex;justify-content:space-between;font:12px var(--mono);color:var(--muted)}
+.iters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.iter{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);min-height:140px}
+.iter .h{font:500 12px var(--mono);color:var(--muted);margin-bottom:6px}
+.iter .l{font:500 12px var(--mono);padding:3px 6px;border-radius:4px;margin-bottom:3px;background:var(--panel);border:1px solid var(--line);overflow-wrap:anywhere}
+.iter.real .l{background:var(--good-soft);border-color:var(--good)}
+.iter.spec .l{background:var(--warn-soft);border-color:var(--warn)}
+.iter.flush .l{background:var(--bad-soft);border-color:var(--bad);text-decoration:line-through}
+.iter.idle{opacity:.45;border-style:dashed}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted);margin-top:10px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid}
+.recap{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.recap div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.95em}
+.recap b{display:block;margin-bottom:2px}
+.src{font-size:12px;color:var(--muted);margin-top:16px}
+@media (max-width:860px){
+  .frame{grid-template-columns:minmax(0,1fr);align-content:start;align-items:start}
+  .kbd{display:none}
+  .iters{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="top">
+    <div class="brand"><a href="./" title="Back to the artifacts index">x86 guide</a></div>
+    <div class="prog" id="prog" role="tablist" aria-label="Frames"></div>
+  </div>
+
+  <div class="stage" id="stage">
+
+    <!-- 1 -->
+    <section class="frame solo on" data-title="Start" aria-label="Start">
+      <div>
+        <div class="eyebrow">x86 microarchitecture, from the front end to the back</div>
+        <h1>How an x86 CPU starts running your code</h1>
+        <p class="lede">Before a <span class="t" data-k="cpu">CPU</span> can run a program, it must find the <span class="t" data-k="byte">bytes</span> that hold the <span class="t" data-k="instruction">instructions</span>, work out where each one starts, then reshape them so many run at once. One step per screen, with a small model to play with. Hover or tap any dotted term for a definition.</p>
+        <ol class="pipe" aria-label="Jump to a stage">
+          <li><button type="button" data-go="1"><span class="n">1</span><b><span class="t" data-k="fetch">Fetch</span></b>16 aligned bytes</button></li>
+          <li><button type="button" data-go="3"><span class="n">2</span><b><span class="t" data-k="predecoder">Pre-decode</span></b>find boundaries</button></li>
+          <li><button type="button" data-go="4"><span class="n">3</span><b>Decode</b>CISC to <span class="t" data-k="uop">µops</span></button></li>
+          <li><button type="button" data-go="5"><span class="n">4</span><b><span class="t" data-k="ooo">Reorder</span></b>skip the wait</button></li>
+          <li><button type="button" data-go="6"><span class="n">5</span><b><span class="t" data-k="rename">Rename</span></b>drop false deps</button></li>
+          <li><button type="button" data-go="7"><span class="n">6</span><b><span class="t" data-k="branchpred">Predict</span></b>guess the future</button></li>
+        </ol>
+        <p class="hint" style="margin-top:14px">Cycle counts and most byte examples are teaching models, not measurements of a specific chip. Use the arrow keys or the buttons below to move.</p>
+      </div>
+    </section>
+
+    <!-- 2 fetch -->
+    <section class="frame" data-title="Fetch 16 bytes">
+      <div class="txt">
+        <div class="eyebrow">Stage 1 · Fetch</div>
+        <h2>The CPU fetches 16 bytes at a time</h2>
+        <p>On <span class="t" data-k="x86">x86</span> instructions have <span class="t" data-k="varlen">variable length</span>, so the CPU cannot count in fixed steps. It fetches one block of 16 bytes, <span class="t" data-k="aligned">aligned</span> to a <span class="t" data-k="boundary16">16-byte boundary</span>.</p>
+        <p>The address comes from the <span class="t" data-k="pc">program counter</span>, or from <span class="t" data-k="branchpred">branch prediction</span> after a jump. The CPU fetches the whole block that contains it, and bytes before the address are wasted.</p>
+        <p>That is why compilers <span class="t" data-k="alignloop">align loops and functions</span> to 16 bytes: no wasted <span class="t" data-k="fetchbw">fetch bandwidth</span>.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: where does the jump land?</h4>
+        <div class="hint">Red bytes are fetched, then thrown away.</div>
+        <div class="controls">
+          <label for="fOff" class="hint">Entry byte</label>
+          <input type="range" id="fOff" min="0" max="47" value="27">
+          <button id="fAligned" type="button">Aligned (0x20)</button>
+          <button id="fBad" type="button">Unaligned (0x2B)</button>
+        </div>
+        <div class="scroll"><div id="fGrid"></div></div>
+        <div class="readout" id="fOut"></div>
+      </div>
+    </section>
+
+    <!-- 3 caches -->
+    <section class="frame" data-title="Where bytes come from">
+      <div class="txt">
+        <div class="eyebrow">Stage 1 · Fetch</div>
+        <h2>Where the 16 bytes come from</h2>
+        <p>The <span class="t" data-k="fetchunit">fetch unit</span> reads through the <span class="t" data-k="l1i">L1i</span>, a <span class="t" data-k="cache">cache</span> for instructions only: 32 KB on many chips, 48 KB on some newer Intel ones.</p>
+        <p>On a <span class="t" data-k="miss">miss</span> it asks the <span class="t" data-k="l2">L2</span> (shared with the physical core), then the <span class="t" data-k="l3">L3</span> (typically shared across the <span class="t" data-k="die">die</span>).</p>
+        <p>The address is first translated by the <span class="t" data-k="itlb">ITLB</span> into a <span class="t" data-k="physaddr">physical address</span>. The bytes then move on to the next stage of the <span class="t" data-k="pipeline">pipeline</span>.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: how far does one fetch travel?</h4>
+        <div class="controls" id="cBtns" role="group" aria-label="Where the bytes are found">
+          <button type="button" data-hit="1" aria-pressed="true">Found in L1i</button>
+          <button type="button" data-hit="2" aria-pressed="false">Found in L2</button>
+          <button type="button" data-hit="3" aria-pressed="false">Found in L3</button>
+          <button type="button" data-hit="4" aria-pressed="false">Miss everywhere</button>
+        </div>
+        <div class="path" id="cPath"></div>
+        <div class="readout" id="cOut"></div>
+      </div>
+    </section>
+
+    <!-- 4 predecode -->
+    <section class="frame" data-title="Pre-decode">
+      <div class="txt">
+        <div class="eyebrow">Stage 2 · Pre-decode</div>
+        <h2>Finding where each instruction starts</h2>
+        <p>Instructions reach 15 bytes, so one can straddle two fetches. A buffer of up to 14 leftover bytes carries the unfinished part. The <span class="t" data-k="predecoder">pre-decoder</span> must find lengths before it knows what the instructions mean.</p>
+        <p>As best understood, about 15 guessers run <em>in parallel</em>, one per byte offset. A comparison keeps only the chain with no gaps and no overlaps. The output is each instruction's position, length, and a simple or <span class="t" data-k="complexinstr">complex</span> tag.</p>
+        <p>The aim of the <span class="t" data-k="frontend">front end</span> is many instructions per <span class="t" data-k="cycle">cycle</span>: a <span class="t" data-k="superscalar">superscalar</span> design.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: sixteen guesses, one viable chain</h4>
+        <div class="hint">Real x86-64 bytes. Guesses inside other instructions are made up.</div>
+        <div class="controls">
+          <button type="button" id="pAll" aria-pressed="true">All 16 guesses</button>
+          <button type="button" id="pChain" aria-pressed="false">Keep the gap-free chain</button>
+        </div>
+        <div class="scroll"><div id="pGrid"></div></div>
+        <div class="readout" id="pOut"></div>
+      </div>
+    </section>
+
+    <!-- 5 uops -->
+    <section class="frame" data-title="Micro-operations">
+      <div class="txt">
+        <div class="eyebrow">Stage 3 · Decode</div>
+        <h2>CISC outside, RISC inside</h2>
+        <p>Your code becomes assembly that looks <span class="t" data-k="cisc">CISC</span>: one instruction can do a lot. The <span class="t" data-k="decoder">decoders</span> split each into one or more <span class="t" data-k="uop">micro-operations</span>, which look much more like <span class="t" data-k="risc">RISC</span>.</p>
+        <p>Each µop is scheduled alone and its <span class="t" data-k="dependency">dependencies</span> are tracked separately, so the <span class="t" data-k="execunit">execution units</span> stay busy.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: one instruction, several µops</h4>
+        <div class="controls">
+          <label for="uSel" class="hint">Instruction</label>
+          <select id="uSel">
+            <option value="0">mov eax, 1</option>
+            <option value="1">add eax, ebx</option>
+            <option value="2">mov eax, [rdi]</option>
+            <option value="3" selected>add dword [rdi+16], 1</option>
+          </select>
+        </div>
+        <div class="uops" id="uList"></div>
+        <div class="readout" id="uOut"></div>
+      </div>
+    </section>
+
+    <!-- 6 ooo -->
+    <section class="frame" data-title="Out of order">
+      <div class="txt">
+        <div class="eyebrow">Stage 4 · Out-of-order execution</div>
+        <h2>Written order is not run order</h2>
+        <p>Six instructions: three read, add and write through <code>rdi</code>, three do the same through <code>rsi</code>. The groups are independent.</p>
+        <p>If the first read misses the cache, an <span class="t" data-k="inorder">in-order</span> CPU stalls for hundreds of cycles. An <span class="t" data-k="ooo">out-of-order</span> CPU starts the second group while the first waits for memory.</p>
+        <p>This only works when the CPU can prove independence. Here the groups use different registers. Next frame: what happens when they share one.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: when does each instruction run?</h4>
+        <div class="hint">First load misses (100 cycles, made-up). Second load hits (4).</div>
+        <div class="controls" id="o1Btns" role="group" aria-label="Execution mode">
+          <button type="button" data-m="0" aria-pressed="false">In order</button>
+          <button type="button" data-m="1" aria-pressed="true">Out of order</button>
+        </div>
+        <div class="gantt" id="o1Gantt"></div>
+        <div class="readout" id="o1Out"></div>
+      </div>
+    </section>
+
+    <!-- 7 rename -->
+    <section class="frame" data-title="Register renaming">
+      <div class="txt">
+        <div class="eyebrow">Stage 5 · Register renaming</div>
+        <h2>Renaming removes false dependencies</h2>
+        <p>Now both groups use <code>eax</code>. They only share a <em>name</em>, not a value. The CPU gives every write a fresh name from a big pool of <span class="t" data-k="physreg">physical registers</span>, far more than the few <span class="t" data-k="archreg">architectural registers</span> x86 exposes.</p>
+        <p>This resembles <span class="t" data-k="ssa">SSA form</span> in compilers: each value assigned once. Hardware does not literally use SSA, but the analogy fits.</p>
+        <p>The result is <span class="t" data-k="ilp">instruction-level parallelism</span> from ordinary code. It differs from <span class="t" data-k="sse">SSE</span>, where the programmer packs values together.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: same register, with and without renaming</h4>
+        <div class="controls" id="o2Btns" role="group" aria-label="Renaming mode">
+          <button type="button" data-m="0" aria-pressed="false">No renaming</button>
+          <button type="button" data-m="1" aria-pressed="true">With renaming</button>
+        </div>
+        <div class="gantt" id="o2Gantt"></div>
+        <div class="readout" id="o2Out"></div>
+      </div>
+    </section>
+
+    <!-- 8 branch -->
+    <section class="frame" data-title="Branch prediction">
+      <div class="txt">
+        <div class="eyebrow">Stage 6 · Prediction</div>
+        <h2>The CPU guesses the future</h2>
+        <p>Reordering needs many instructions in view. A conditional jump breaks that: until it resolves, the next instruction is unknown.</p>
+        <p>The <span class="t" data-k="branchpred">branch predictor</span> guesses, and the CPU carries on, marking the work <span class="t" data-k="speculative">speculative</span>. After a wrong guess (a <span class="t" data-k="mispredict">misprediction</span>) that work is thrown away and execution restarts at the real destination.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: a loop with and without prediction</h4>
+        <div class="controls" id="bBtns" role="group" aria-label="Predictor mode">
+          <button type="button" data-m="0" aria-pressed="false">No predictor</button>
+          <button type="button" data-m="1" aria-pressed="true">Predict taken, right</button>
+          <button type="button" data-m="2" aria-pressed="false">Predict taken, wrong</button>
+        </div>
+        <div class="iters" id="bIters"></div>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--good-soft);border-color:var(--good)"></i>real</span>
+          <span><i class="sw" style="background:var(--warn-soft);border-color:var(--warn)"></i>speculative</span>
+          <span><i class="sw" style="background:var(--bad-soft);border-color:var(--bad)"></i>flushed</span>
+        </div>
+        <div class="readout" id="bOut"></div>
+      </div>
+    </section>
+
+    <!-- 9 summary -->
+    <section class="frame solo" data-title="Summary">
+      <div>
+        <div class="eyebrow">Summary</div>
+        <h2>What the CPU does before your code runs</h2>
+        <p class="lede">The memory system guesses too. A loop summing an array misses the cache once per <span class="t" data-k="cacheline">cache line</span>. The hierarchy spots the pattern and <span class="t" data-k="prefetch">prefetches</span> lines ahead, so you rarely prefetch by hand.</p>
+        <div class="recap" style="margin-top:16px">
+          <div><b>Fetch</b>Aligned 16-byte blocks via L1i, L2, L3.</div>
+          <div><b>Pre-decode</b>Parallel length guesses, one gap-free chain kept.</div>
+          <div><b>Decode</b>Complex instructions become simple µops.</div>
+          <div><b>Reorder</b>Independent µops run while others wait.</div>
+          <div><b>Rename</b>Fresh names remove false dependencies.</div>
+          <div><b>Predict</b>Branches and memory access are guessed ahead.</div>
+        </div>
+        <p class="src">Based on a video series on x86 microarchitecture by the creator of Compiler Explorer. Cycle counts are teaching values.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="bottom">
+    <button class="nav" id="prev" type="button">← Back</button>
+    <div class="ct" id="ct"></div>
+    <span class="kbd">← → keys</span>
+    <button class="nav primary" id="next" type="button">Next →</button>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+(function(){
+function $(id){return document.getElementById(id);}
+function hex(n,w){return n.toString(16).toUpperCase().padStart(w||2,"0");}
+
+/* ---------- glossary ---------- */
+var G={
+x86:["x86","The instruction set family used by Intel and AMD desktop and server processors."],
+cpu:["CPU","Central processing unit: the chip part that executes program instructions."],
+byte:["Byte","8 bits. Machine code is a stream of bytes."],
+instruction:["Instruction","One command to the CPU, such as add two numbers or read memory. On x86 it is 1 to 15 bytes long."],
+varlen:["Variable length","Instructions differ in size, so you cannot tell where the next one starts without decoding the length of this one."],
+aligned:["Aligned","Starting at an address that is a multiple of some size, here 16."],
+boundary16:["16-byte boundary","An address divisible by 16, such as 0x00, 0x10, 0x20."],
+pc:["Program counter (PC)","The register holding the address of the next instruction. Called RIP on 64-bit x86."],
+branchpred:["Branch prediction","Hardware that guesses whether a jump will be taken and where it goes, before the answer is known."],
+alignloop:["Aligning loops","Compilers insert padding bytes (NOPs) so a loop or function starts on a 16-byte boundary."],
+fetchbw:["Fetch bandwidth","How many useful instruction bytes the front end can bring in per cycle."],
+fetch:["Fetch","The first stage: reading instruction bytes from memory."],
+fetchunit:["Fetch unit","The first pipeline stage. It requests instruction bytes from memory."],
+l1i:["L1i","Level-1 instruction cache: the smallest, fastest cache, holding only instructions. Typically 32 KB, 48 KB on some newer Intel chips."],
+cache:["Cache","Small, fast memory that keeps copies of recently used data so the CPU rarely waits for main memory."],
+miss:["Cache miss","The wanted data is not in this cache, so the next level must be asked."],
+l2:["L2","Level-2 cache: bigger and slower than L1, shared by instructions and data, private to one physical core."],
+l3:["L3","Level-3 cache: larger still, typically shared by all cores on the die."],
+die:["Die","The single piece of silicon that holds the cores and shared cache."],
+itlb:["ITLB","Instruction translation lookaside buffer: a small cache of virtual-to-physical address translations for instruction fetches."],
+physaddr:["Physical address","The real location in RAM. Programs use virtual addresses, which hardware translates."],
+pipeline:["Pipeline","A chain of stages each instruction passes through, with many instructions in different stages at once."],
+predecoder:["Pre-decoder","Stage that finds where each instruction starts and ends, and tags it simple or complex, before full decoding."],
+complexinstr:["Complex instruction","One that needs more than the simple decoders can handle, so it is slower to decode. The pre-decoder can be too cautious and tag a simple one as complex."],
+decoder:["Decoder","Stage that works out what an instruction means and converts it into micro-operations."],
+frontend:["Front end","The part of the CPU that fetches and decodes instructions and feeds the rest."],
+cycle:["Clock cycle","One tick of the CPU clock. At 4 GHz there are 4 billion per second."],
+superscalar:["Superscalar","A CPU that can start more than one instruction per cycle."],
+uop:["Micro-operation (µop)","A small internal step the core actually executes. One x86 instruction becomes one or more."],
+cisc:["CISC","Complex Instruction Set Computer: instructions that may do several things at once, like x86."],
+risc:["RISC","Reduced Instruction Set Computer: simple, uniform instructions, typically load/store, add, and so on."],
+dependency:["Dependency","When one operation needs the result of another, it must wait for it."],
+execunit:["Execution unit","Hardware that performs a µop: an adder, a load unit, a store unit, and so on."],
+inorder:["In order","Running instructions strictly in program order."],
+ooo:["Out-of-order execution","Running µops as soon as their inputs are ready, not in program order. Results are still committed in order."],
+physreg:["Physical register","One of the many real register slots inside the chip, a couple of hundred."],
+archreg:["Architectural register","A register visible to the programmer, like eax or rbx. x86-64 has 16 general ones."],
+rename:["Register renaming","Giving each write a fresh physical register so reuse of a name does not force instructions to wait."],
+ssa:["SSA","Static single assignment: a compiler form where every value is assigned exactly once."],
+ilp:["Instruction-level parallelism","Several instructions from one thread running at the same time."],
+sse:["SSE","Streaming SIMD Extensions: x86 instructions that act on several packed numbers at once."],
+speculative:["Speculative execution","Running instructions before knowing whether they should run, and discarding them if the guess was wrong."],
+mispredict:["Misprediction","A wrong branch guess. The speculative work is flushed and fetch restarts, which costs a number of cycles."],
+cacheline:["Cache line","The unit a cache moves, typically 64 bytes."],
+prefetch:["Prefetch","Loading data into the cache before the program asks for it."]
+};
+var tip=$("tip");
+document.querySelectorAll(".t[data-k]").forEach(function(el){
+  var g=G[el.dataset.k]; if(!g)return;
+  el.setAttribute("tabindex","0"); el.setAttribute("aria-label",el.textContent+": "+g[1]);
+});
+function show(el){
+  var g=G[el.dataset.k]; if(!g)return;
+  tip.innerHTML="<b></b><span></span>"; tip.firstChild.textContent=g[0]; tip.lastChild.textContent=g[1];
+  tip.classList.add("on");
+  var r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+  var x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2));
+  var y=r.top-h-8; if(y<8)y=r.bottom+8;
+  tip.style.left=x+"px"; tip.style.top=y+"px";
+}
+function hide(){tip.classList.remove("on");}
+function termOf(e){return e.target.closest&&e.target.closest(".t[data-k]");}
+document.addEventListener("mouseover",function(e){var t=termOf(e); if(t)show(t);});
+document.addEventListener("mouseout",function(e){if(termOf(e))hide();});
+document.addEventListener("focusin",function(e){var t=termOf(e); if(t)show(t);});
+document.addEventListener("focusout",hide);
+document.addEventListener("click",function(e){var t=termOf(e); if(t)show(t); else hide();});
+
+/* ---------- deck navigation ---------- */
+var frames=[].slice.call(document.querySelectorAll(".frame")), cur=0;
+var prog=$("prog");
+frames.forEach(function(f,i){
+  var b=document.createElement("button"); b.type="button"; b.title=(i+1)+". "+f.dataset.title;
+  b.setAttribute("aria-label","Go to frame "+(i+1)+": "+f.dataset.title);
+  b.onclick=function(){go(i);}; prog.appendChild(b);
+});
+function go(i,noHash){
+  cur=Math.max(0,Math.min(frames.length-1,i));
+  frames.forEach(function(f,k){f.classList.toggle("on",k===cur);});
+  [].forEach.call(prog.children,function(b,k){
+    if(k===cur)b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
+    b.classList.toggle("done",k<cur);
+  });
+  $("ct").innerHTML="<b>"+(cur+1)+"</b> / "+frames.length+" · "+frames[cur].dataset.title;
+  $("prev").disabled=cur===0; $("next").disabled=cur===frames.length-1;
+  frames[cur].scrollTop=0; hide();
+  if(!noHash){try{history.replaceState(null,"","#step-"+(cur+1));}catch(e){}}
+}
+$("prev").onclick=function(){go(cur-1);};
+$("next").onclick=function(){go(cur+1);};
+document.addEventListener("keydown",function(e){
+  var tg=e.target.tagName; if(tg==="INPUT"||tg==="SELECT"||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==="ArrowRight"||e.key==="PageDown"){go(cur+1);e.preventDefault();}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){go(cur-1);e.preventDefault();}
+  else if(e.key==="Home"){go(0);}
+  else if(e.key==="End"){go(frames.length-1);}
+  else if(e.key==="Escape")hide();
+});
+document.querySelectorAll("[data-go]").forEach(function(b){b.onclick=function(){go(+b.dataset.go);};});
+function fromHash(){var m=/^#step-(\d+)$/.exec(location.hash); go(m?+m[1]-1:0,true);}
+addEventListener("hashchange",fromHash);
+
+/* ---------- fetch demo ---------- */
+var fOff=$("fOff");
+function drawFetch(){
+  var n=+fOff.value, blk=Math.floor(n/16), wasted=n%16, html="";
+  for(var b=0;b<3;b++){
+    html+='<div class="blk">block at 0x'+hex(b*16)+(b===blk?" · fetched":"")+'</div><div class="bytes">';
+    for(var i=0;i<16;i++){
+      var idx=b*16+i, c="byte";
+      if(b===blk)c+=" "+(idx<n?"waste":"use");
+      html+='<div class="'+c+'">'+hex(idx)+'</div>';
+    }
+    html+='</div>';
+  }
+  $("fGrid").innerHTML=html;
+  $("fOut").textContent="Entry at 0x"+hex(n)+": fetch block 0x"+hex(blk*16)+", use "+(16-wasted)+" of 16 bytes, waste "+wasted+".";
+}
+fOff.addEventListener("input",drawFetch);
+$("fAligned").onclick=function(){fOff.value=32;drawFetch();};
+$("fBad").onclick=function(){fOff.value=43;drawFetch();};
+drawFetch();
+
+/* ---------- cache demo ---------- */
+var levels=[["ITLB","translate address"],["L1i","32–48 KB"],["L2","per core"],["L3","shared on die"],["RAM","main memory"]];
+function drawCache(hit){
+  var html="", total=["","~4","~14","~40","~200+"][hit];
+  for(var i=0;i<levels.length;i++){
+    var cls;
+    if(i===0)cls="node hit"; else if(i<hit)cls="node miss"; else if(i===hit)cls="node hit"; else cls="node skip";
+    html+='<span class="'+cls+'"><b>'+levels[i][0]+'</b> <span class="hint">'+levels[i][1]+'</span></span>';
+    if(i<levels.length-1)html+='<span class="arrow">→</span>';
+  }
+  $("cPath").innerHTML=html;
+  $("cOut").textContent="Typical order of magnitude: "+total+" cycles to get these 16 bytes. Exact numbers vary by chip.";
+}
+document.querySelectorAll("#cBtns button").forEach(function(b){b.onclick=function(){
+  document.querySelectorAll("#cBtns button").forEach(function(x){x.setAttribute("aria-pressed","false");});
+  b.setAttribute("aria-pressed","true"); drawCache(+b.dataset.hit);
+};});
+drawCache(1);
+
+/* ---------- predecode demo ---------- */
+var BY=["55","48","89","E5","89","7D","FC","83","45","FC","01","8B","45","FC","5D","C3"];
+var GUESS=[1,3,2,1,3,2,1,4,2,1,1,3,2,1,1,1];
+var REAL={0:"push rbp",1:"mov rbp, rsp",4:"mov [rbp-4], edi",7:"add dword [rbp-4], 1",11:"mov eax, [rbp-4]",14:"pop rbp",15:"ret"};
+var pMode="all";
+function chainSet(){var s={},o=0;while(o<16){s[o]=true;o+=GUESS[o];}return s;}
+function drawPre(){
+  var ch=chainSet(), h='<div class="bytes">';
+  BY.forEach(function(b){h+='<div class="byte use">'+b+'</div>';});
+  h+='</div><div class="bytes" style="margin-top:4px">';
+  for(var i=0;i<16;i++){
+    var c="chip"; if(pMode==="chain")c+=ch[i]?" ok":" no";
+    h+='<div class="'+c+'">len '+GUESS[i]+'</div>';
+  }
+  h+='</div>';
+  if(pMode==="chain"){
+    h+='<div class="bytes" style="margin-top:6px">';
+    Object.keys(REAL).map(Number).sort(function(a,b){return a-b;}).forEach(function(o){
+      h+='<div class="ins" style="grid-column:'+(o+1)+' / span '+GUESS[o]+'">'+REAL[o]+'</div>';
+    });
+    h+='</div>';
+  }
+  $("pGrid").innerHTML=h;
+  $("pOut").textContent=pMode==="all"
+    ? "Every offset gets a length guess in parallel. Most are wrong because they land inside another instruction."
+    : "Chain from offset 0: 0 → 1 → 4 → 7 → 11 → 14 → 15 → 16. No gaps, no overlaps: 7 instructions in 16 bytes.";
+  $("pAll").setAttribute("aria-pressed",String(pMode==="all")); $("pChain").setAttribute("aria-pressed",String(pMode==="chain"));
+}
+$("pAll").onclick=function(){pMode="all";drawPre();};
+$("pChain").onclick=function(){pMode="chain";drawPre();};
+drawPre();
+
+/* ---------- uop demo ---------- */
+var UOPS=[
+ {t:["eax ← 1"],n:"A simple instruction is one µop."},
+ {t:["eax ← eax + ebx"],n:"A register-to-register add is one µop."},
+ {t:["load eax ← memory[rdi]"],n:"A plain load is one µop."},
+ {t:["load tmp ← memory[rdi+16]","tmp ← tmp + 1","compute store address rdi+16","store memory ← tmp"],n:"Adding to a memory location breaks into four steps: load, add, then two for the store (address and data). Each can be scheduled independently."}
+];
+function drawU(){
+  var u=UOPS[+$("uSel").value];
+  $("uList").innerHTML=u.t.map(function(x,i){return '<div class="uop">'+(i+1)+'. '+x+'</div>';}).join("");
+  $("uOut").textContent=u.t.length+" µop"+(u.t.length>1?"s":"")+". "+u.n;
+}
+$("uSel").onchange=drawU; drawU();
+
+/* ---------- gantt demos ---------- */
+var DUR=[100,1,1,4,1,1], CLS=["slow","","","b2","b2","b2"];
+function gantt(cfg){
+  var btns=document.querySelectorAll(cfg.btns+" button"), mode=cfg.start;
+  function draw(){
+    var t=[],a=0,i,b;
+    for(i=0;i<3;i++){t[i]=[a,DUR[i]];a+=DUR[i];}
+    var end1=a;
+    b=cfg.parallel(mode)?0:end1;
+    for(i=3;i<6;i++){t[i]=[b,DUR[i]];b+=DUR[i];}
+    var total=Math.max(end1,b), end2=t[5][0]+t[5][1], h="";
+    var lab=cfg.labels(mode);
+    for(i=0;i<6;i++){
+      h+='<div class="gl">'+lab[i]+'</div><div class="gt"><div class="gb '+CLS[i]+'" style="left:'+(t[i][0]/112*100)+'%;width:'+(DUR[i]/112*100)+'%"></div></div>';
+    }
+    h+='<div class="axis"><span>0</span><span>cycles</span><span>~110</span></div>';
+    $(cfg.out+"Gantt").innerHTML=h;
+    $(cfg.out+"Out").textContent=cfg.msg(mode,total,end2);
+    btns.forEach(function(x){x.setAttribute("aria-pressed",String(+x.dataset.m===mode));});
+  }
+  btns.forEach(function(x){x.onclick=function(){mode=+x.dataset.m;draw();};});
+  draw();
+}
+gantt({btns:"#o1Btns",out:"o1",start:1,
+  parallel:function(m){return m===1;},
+  labels:function(){return ["mov eax, [rdi]  (miss)","add eax, ebx","mov [rdi], eax","mov edx, [rsi]  (hit)","add edx, ecx","mov [rsi], edx"];},
+  msg:function(m,total,end2){return m===0
+    ? "In order: the second group waits behind the cache miss. Total "+total+" cycles."
+    : "Out of order: the second group finishes at cycle "+end2+" while the miss is still pending. Total "+total+" cycles.";}});
+gantt({btns:"#o2Btns",out:"o2",start:1,
+  parallel:function(m){return m===1;},
+  labels:function(m){return m===1
+    ? ["mov eax0, [rdi]  (miss)","add eax0, ebx","mov [rdi], eax0","mov eax1, [rsi]  (hit)","add eax1, ebx","mov [rsi], eax1"]
+    : ["mov eax, [rdi]  (miss)","add eax, ebx","mov [rdi], eax","mov eax, [rsi]  (hit)","add eax, ebx","mov [rsi], eax"];},
+  msg:function(m,total,end2){return m===0
+    ? "No renaming: the second group reuses eax, so it must wait for the first group. Total "+total+" cycles."
+    : "With renaming: the second group gets its own register (eax1) and is done at cycle "+end2+", long before the first. Total "+total+" cycles.";}});
+
+/* ---------- branch demo ---------- */
+var LOOP=["add eax, [rdi]","add rdi, 4","cmp rdi, rdx","jne top"];
+var bMode=1;
+function iter(title,cls,nm){
+  var h='<div class="iter '+cls+'"><div class="h">'+title+'</div>';
+  LOOP.forEach(function(l){h+='<div class="l">'+l.replace("eax",nm)+'</div>';});
+  return h+'</div>';
+}
+function idle(title,msg){return '<div class="iter idle"><div class="h">'+title+'</div><div class="hint">'+msg+'</div></div>';}
+function drawB(){
+  var h="",o="";
+  if(bMode===0){
+    h=iter("iteration 1","real","eax1")+idle("iteration 2","front end waits until jne resolves")+idle("iteration 3","still waiting");
+    o="Without a prediction only 4 instructions are in view. Little can overlap.";
+  }else if(bMode===1){
+    h=iter("iteration 1","real","eax1")+iter("iteration 2 (guessed)","spec","eax2")+iter("iteration 3 (guessed)","spec","eax3");
+    o="The CPU assumes the loop repeats and sees 12 instructions, as if unrolled. Renaming lets the adds overlap. The guesses are confirmed, so they become real.";
+  }else{
+    h=iter("iteration 1 (last)","real","eax1")+iter("iteration 2 (wrong)","flush","eax2")+iter("iteration 3 (wrong)","flush","eax3");
+    o="The loop actually exits. Speculative work is discarded and fetch restarts after the loop. That restart is the cost of a misprediction.";
+  }
+  $("bIters").innerHTML=h; $("bOut").textContent=o;
+  document.querySelectorAll("#bBtns button").forEach(function(x){x.setAttribute("aria-pressed",String(+x.dataset.m===bMode));});
+}
+document.querySelectorAll("#bBtns button").forEach(function(b){b.onclick=function(){bMode=+b.dataset.m;drawB();};});
+drawB();
+
+fromHash();
+})();
+</script>
+</body>
+</html>

@@ -126,4 +126,5 @@ skill adds for a model is marked illustrative.
 
 - [LLM Visual Guide](https://larytet.github.io/explainThis/artifacts/llm-visual-guide.html): how an LLM works, as ten interactive toys, plus the agent frameworks.
 - [Maker Taker Lab](https://larytet.github.io/explainThis/artifacts/maker-taker-lab.html): a market-making game about maker-taker fees. Scores are kept in the browser.
+- [How an x86 CPU Starts](https://larytet.github.io/explainThis/artifacts/how-x86-starts.html): a guide, one frame per screen, from fetching bytes to branch prediction, with a small model per stage and tooltips on every term.
 - [How Git Remembers](https://larytet.github.io/explainThis/artifacts/how-git-remembers.html): objects, the hash chain, why a revert keeps data, and how to really remove a blob.

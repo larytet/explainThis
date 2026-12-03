@@ -103,6 +103,22 @@ with expiry dates.
 /stale-check the plan in docs/roadmap.md
 ```
 
+## lecture-guide: a lecture as a guide
+
+`.claude/skills/lecture-guide/SKILL.md` turns a lecture (a transcript, captions, slides or notes) into one interactive HTML guide, one
+frame per wide screen. Each frame has a short piece of the lecture, a small live model you can play with, and a hover tooltip on every
+special word and abbreviation. Everything comes from the lecture: asides, filler and transcription slips are dropped, and any number the
+skill adds for a model is marked illustrative.
+
+1. Reads the whole lecture and cuts it into 6 to 12 frames, in the lecturer's order.
+2. Designs one deterministic model per idea, with a one-line readout.
+3. Builds a glossary and attaches a tooltip to every occurrence of a term.
+4. Writes a single-file page with keyboard navigation, a progress bar and light and dark themes, then checks it once at 1280x720.
+
+```
+/lecture-guide the transcripts in notes/x86-day1.txt and notes/x86-day2.txt
+```
+
 ## Artifacts
 
 `artifacts/` collects the single-file ExplainThis! pages, served by GitHub Pages at

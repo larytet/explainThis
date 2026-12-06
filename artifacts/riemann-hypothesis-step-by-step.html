@@ -155,8 +155,7 @@ input[type=range]{accent-color:var(--accent);flex:1 1 130px;min-width:100px}
           <li><button type="button" data-go="5"><span class="n">3</span><b>Past the fence</b>complex numbers, continuation</button></li>
           <li><button type="button" data-go="8"><span class="n">4</span><b>The zeros</b>trivial ones, and the critical line</button></li>
           <li><button type="button" data-go="10"><span class="n">5</span><b>Waves in the primes</b>why the line matters</button></li>
-          <li><button type="button" data-go="13"><span class="n">6</span><b>Review notes</b>fixes to the source post</button></li>
-        </ol>
+                  </ol>
         <p class="hint" style="margin-top:14px">The hypothesis is an unproved conjecture. This guide explains what it says and why it matters; it does not assess any claimed proof. Use the arrow keys or the buttons below to move.</p>
       </div>
     </section>
@@ -187,7 +186,7 @@ input[type=range]{accent-color:var(--accent);flex:1 1 130px;min-width:100px}
         <p>The <span class="t" data-k="pnt">Prime Number Theorem</span> (proved in the 1890s) says π(x) is close to <code>x / ln x</code> for large <code>x</code>: the <b>percentage</b> error shrinks toward zero.</p>
         <p>The catch is the raw gap. It keeps growing, so a claim about the percentage hides the interesting part. A better smooth curve is <span class="t" data-k="li">Li(x)</span>, the area under <code>1 / ln t</code>. Its gap is far smaller.</p>
         <p>The Riemann Hypothesis is a statement about how large that gap, between π(x) and Li(x), can ever get.</p>
-        <p class="hint">Added: the source post compares with <code>x / ln x</code>; Li(x) is the curve the hypothesis is really about (see step 13).</p>
+        <p class="hint">Added: the source post compares with <code>x / ln x</code>; Li(x) is the curve the hypothesis is really about.</p>
       </div>
       <div class="demo">
         <h4>Model: how far off is each smooth curve? (first n primes)</h4>
@@ -399,23 +398,6 @@ input[type=range]{accent-color:var(--accent);flex:1 1 130px;min-width:100px}
       </div>
     </section>
 
-    <!-- 13 corrections -->
-    <section class="frame" data-title="Review notes">
-      <div class="txt">
-        <div class="eyebrow">Step 13 · Checked against the source post</div>
-        <h2>Eight places the source post is loose or wrong</h2>
-        <p>This guide follows the argument of a blog post, <em>Waves Hidden Inside the Primes</em>. Its overall story is sound. A few statements are wrong or too loose, and each was fixed in the frames before this one.</p>
-        <p>Pick an item to see what the post said, what is correct, and why it matters. The two that change the picture most are the smooth curve (item 1) and the size of the error (item 3).</p>
-        <p class="hint">All corrections here are added by this guide, not taken from the post.</p>
-      </div>
-      <div class="demo">
-        <h4>Model: pick a statement</h4>
-        <div class="controls" id="z13Btns" role="group" aria-label="Item"></div>
-        <div class="card"><div class="fix" id="z13Card"></div></div>
-        <div class="readout" id="z13Out"></div>
-      </div>
-    </section>
-
     <!-- 14 summary -->
     <section class="frame solo" data-title="Summary">
       <div>
@@ -432,7 +414,7 @@ input[type=range]{accent-color:var(--accent);flex:1 1 130px;min-width:100px}
           <div><b>Waves</b>Each zero adds a wave of height about xᵃ and frequency set by b.</div>
           <div><b>The hypothesis</b>Every non-trivial zero has a = ½, so every wave stays within about √x, and the primes hug Li(x).</div>
         </div>
-        <p class="src">Based on the blog post "Waves Hidden Inside the Primes: A Rusty Calculus Guide to the Riemann Hypothesis". The post mentions reports of an AI-assisted proof; this guide does not assess them, and the hypothesis is presented as open. Step 13 lists corrections to the post. Added background, not from the post: Li(x), the ψ(x) model, Schoenfeld's bound, the count of checked zeros and the whole of step 13. Numbers in the models are computed live in the page.</p>
+        <p class="src">Based on the blog post "Waves Hidden Inside the Primes: A Rusty Calculus Guide to the Riemann Hypothesis". The post mentions reports of an AI-assisted proof; this guide does not assess them, and the hypothesis is presented as open. Added background, not from the post: Li(x), the ψ(x) model, Schoenfeld's bound and the count of checked zeros. Numbers in the models are computed live in the page.</p>
       </div>
     </section>
   </div>
@@ -863,29 +845,6 @@ function z12(){
   $("z12Out").innerHTML=o;
 }
 bindGroup("z12Btns",function(m){z12m=m;z12();});toggle("z12l",function(v){z12leash=v;z12();});$("z12x").oninput=z12;
-
-/* ---------- 13 review notes ---------- */
-var FIX=[
- ["1 · The smooth curve","The Prime Number Theorem gives π(x) ≈ x / ln x. The raw gap \"swings up and down unpredictably\". The Riemann Hypothesis bounds how well that curve fits.","The gap with x / ln x is not random: π(x) stays above it (for x ≥ 17) and the gap keeps growing, far beyond √x. The curve the hypothesis is about is Li(x), the area under 1 / ln t. Step 2 shows both.","Changes the picture: with x / ln x the √x statement is simply false."],
- ["2 · Is the formula exact?","\"The exact prime count equals the smooth main estimate minus a correction sum\", written with ≈.","Riemann's explicit formula is exact for ψ(x) (and for his function J(x), from which π(x) follows), not for π(x) directly. It also has small extra terms, and the sum over zeros must be taken in pairs, because it does not converge absolutely.","Step 11 uses ψ(x) so the formula can be used as written."],
- ["3 · The size of the error","If every zero has a = ½, \"every error wave grows no faster than x^½ = √x\".","Each single wave is at most √x / |ρ|, but there are infinitely many. The correct equivalent is |π(x) − Li(x)| = O(√x · ln x), and Schoenfeld's form is |π(x) − Li(x)| < √x · ln x / (8π) for x ≥ 2657.","A missing log factor; step 12 draws the exact bound."],
- ["4 · Smooth versus complex-differentiable","\"Once two smooth complex functions agree on an open patch … they must agree everywhere.\"","Smoothness is not enough: smooth real functions can bend anywhere. The needed property is complex-differentiability (holomorphic), on a connected region.","Step 6 says complex-differentiable."],
- ["5 · Dates and ages","Euler solved the Basel problem \"at the age of twenty-eight\" after \"nearly ninety years\".","Euler was 27 in 1734 (born April 1707). The problem was posed in 1650, so about 84 years.","Small, but easy to check."],
- ["6 · Euler's formula","\"Euler's identity e^(iθ) = cos θ + i sin θ\".","That is Euler's formula. \"Euler's identity\" is its special case e^(iπ) + 1 = 0.","Naming only."],
- ["7 · How many zeros were checked","\"Billions\" of zeros have been checked.","More than ten trillion (10¹³) zeros have been verified, all on the line.","Understates the evidence by about a thousand."],
- ["8 · The spike at s = 1","The extended function leaves \"a single vertical spike where it blows up at s = 1\".","It is a simple pole: a single point where ζ(s) behaves like 1 / (s − 1) from every direction, not a spike along a line.","Step 9 marks it as a point."]
-];
-(function(){
-  var box=$("z13Btns");
-  FIX.forEach(function(it,i){var b=document.createElement("button");b.type="button";b.textContent=it[0].split(" · ")[0];b.title=it[0];b.dataset.m=i;b.setAttribute("aria-pressed",String(i===0));box.appendChild(b);});
-  function show13(i){
-    var it=FIX[i],c=$("z13Card");
-    c.innerHTML='<div><b>'+it[0]+'</b></div><div class="bad"><b>The post said</b></div><div></div><div class="good"><b>Better</b></div><div></div>';
-    var kids=c.children;kids[2].textContent=it[1];kids[4].textContent=it[2];
-    $("z13Out").textContent="Why it matters: "+it[3];
-  }
-  bindGroup("z13Btns",show13);show13(0);
-})();
 
 /* ---------- init ---------- */
 p1();p2();z3();z4();z5();z6();z7();z8();z9();z10();z11();z12();

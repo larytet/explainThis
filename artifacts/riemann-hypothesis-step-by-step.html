@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riemann Hypothesis Step by Step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one frame per wide screen, plain-language prose left, one hands-on model right. Needs only first-year calculus plus a little complex arithmetic. */
+:root{
+  --bg:#f4f3f0; --panel:#ffffff; --ink:#1c1f26; --muted:#5a6270; --line:#dcdad4;
+  --accent:#3b3fb5; --accent-soft:#e1e2f6; --warn:#b05a00; --warn-soft:#f7e7d2; --bad:#b3261e; --bad-soft:#f7dcd9; --good:#1d7440; --good-soft:#d9eddf;
+  --display:"IBM Plex Sans",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#111318; --panel:#1a1d25; --ink:#e7e9ee; --muted:#9ba2b0; --line:#2e323d;
+    --accent:#9ea3ff; --accent-soft:#252849; --warn:#e8a455; --warn-soft:#3a2b15; --bad:#f28b82; --bad-soft:#41211e; --good:#72d095; --good-soft:#18331f;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111318; --panel:#1a1d25; --ink:#e7e9ee; --muted:#9ba2b0; --line:#2e323d;
+  --accent:#9ea3ff; --accent-soft:#252849; --warn:#e8a455; --warn-soft:#3a2b15; --bad:#f28b82; --bad-soft:#41211e; --good:#72d095; --good-soft:#18331f;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+body{background:var(--bg);color:var(--ink);font:400 clamp(15px,1.2vw,19px)/1.55 var(--body);overflow:hidden}
+.deck{height:100%;display:flex;flex-direction:column;max-width:1500px;margin:0 auto;padding:0 clamp(16px,3vw,48px)}
+.top{display:flex;align-items:center;gap:16px;padding:14px 0 10px}
+.brand{font:500 13px var(--mono);color:var(--accent);white-space:nowrap}
+.brand a{color:inherit;text-decoration:none}
+.prog{display:flex;gap:5px;flex:1;min-width:0}
+.prog button{flex:1;height:8px;padding:0;border:0;border-radius:4px;background:var(--line);cursor:pointer}
+.prog button:hover{background:var(--muted)}
+.prog button[aria-current="step"]{background:var(--accent)}
+.prog button.done{background:var(--accent-soft)}
+.stage{flex:1;min-height:0;position:relative}
+.frame{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:center;overflow:auto;padding:8px 2px}
+.frame.on{display:grid}
+.frame.solo{grid-template-columns:minmax(0,1fr);align-content:center}
+.txt{max-width:54ch}
+.eyebrow{font:500 13px var(--mono);color:var(--accent);margin-bottom:8px;letter-spacing:.02em}
+h1{font:600 clamp(32px,4.4vw,62px)/1.05 var(--display);margin:0 0 16px;letter-spacing:-0.015em;text-wrap:balance}
+h2{font:600 clamp(24px,2.8vw,40px)/1.15 var(--display);margin:0 0 14px;text-wrap:balance;letter-spacing:-0.01em}
+p{margin:0 0 12px}
+.lede{font-size:1.15em;color:var(--muted);max-width:62ch}
+code,.mono{font-family:var(--mono);font-size:.9em}
+.hint{font-size:.85em;color:var(--muted)}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);padding:8px 12px;border-radius:0 8px 8px 0;font-size:.92em;margin:0 0 12px}
+.bottom{display:flex;align-items:center;gap:12px;padding:10px 0 16px;border-top:1px solid var(--line)}
+.bottom .ct{font:500 13px var(--mono);color:var(--muted);flex:1;text-align:center}
+.bottom .ct b{color:var(--ink)}
+.nav{font:500 15px var(--body);padding:9px 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.nav:hover:not(:disabled){border-color:var(--accent)}
+.nav.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.nav:disabled{opacity:.35;cursor:default}
+.kbd{font:12px var(--mono);color:var(--muted)}
+
+.t{border-bottom:1.5px dotted var(--accent);cursor:help;white-space:nowrap}
+.t:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+#tip{position:fixed;z-index:50;max-width:min(330px,calc(100vw - 24px));background:var(--ink);color:var(--bg);padding:9px 12px;border-radius:8px;font:400 14px/1.45 var(--body);box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+#tip b{display:block;font-weight:600;margin-bottom:2px}
+
+.map{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0;padding:0;list-style:none}
+.map li{flex:1 1 170px}
+.map button{display:block;width:100%;height:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);background:var(--panel);border-radius:10px;color:inherit;font:400 14px/1.35 var(--body);cursor:pointer}
+.map button:hover{border-color:var(--accent)}
+.map b{display:block;font-size:16px;margin:2px 0}
+.map .n{font:500 12px var(--mono);color:var(--accent)}
+
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,1.6vw,22px);min-width:0}
+.demo h4{margin:0 0 2px;font:600 15px var(--display)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
+.controls label{font-size:.85em;color:var(--muted);white-space:nowrap}
+.controls button,select{font:500 14px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.controls button:hover{border-color:var(--accent)}
+.controls button[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);flex:1 1 130px;min-width:100px}
+.readout{font:500 13px/1.5 var(--mono);padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin-top:10px}
+.readout div+div{margin-top:3px}
+.plane{display:block;margin:0 auto;height:min(40vh,350px);width:auto;max-width:100%;aspect-ratio:1;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.chart{display:block;width:100%;height:auto;max-height:36vh;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.chart text{font:11px var(--mono);fill:var(--muted)}
+.cells{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cell{min-width:44px;padding:6px 8px;text-align:center;font:500 14px var(--mono);border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.cell.zero{opacity:.5}
+.cell.acc{background:var(--accent-soft);border-color:var(--accent)}
+.cell.wrn{background:var(--warn-soft);border-color:var(--warn)}
+.cell.gd{background:var(--good-soft);border-color:var(--good)}
+.rowlab{font:500 12px var(--mono);color:var(--muted);margin:10px 0 2px}
+.badge{display:inline-block;font:500 12px var(--mono);padding:2px 8px;border-radius:999px;border:1px solid}
+.badge.ok{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.badge.no{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.badge.open{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.badge.info{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);margin-top:10px}
+.stack{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lvl{display:flex;align-items:center;gap:8px}
+.lvl .lab{font:500 12px var(--mono);color:var(--muted);width:170px;flex:none}
+.blocks{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.blk{width:18px;height:18px;border-radius:4px;background:var(--accent-soft);border:1px solid var(--accent)}
+.blk.e0{background:var(--warn-soft);border-color:var(--warn)}
+.blk.e1{background:var(--good-soft);border-color:var(--good)}
+.lnk{font:500 11px var(--mono);color:var(--warn);width:10px;text-align:center}
+.recap{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.recap div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.95em}
+.recap b{display:block;margin-bottom:2px}
+.src{font-size:12px;color:var(--muted);margin-top:16px}
+.uses{margin:0 0 12px;padding-left:1.1em}
+.uses li{margin-bottom:6px}
+@media (max-width:860px){
+  .frame{grid-template-columns:minmax(0,1fr);align-content:start;align-items:start}
+  .kbd{display:none}
+}
+</style>
+
+<style>
+.tbl{width:100%;border-collapse:collapse;font:500 13px var(--mono);margin-top:8px}
+.tbl th,.tbl td{padding:5px 7px;text-align:right;border-bottom:1px solid var(--line)}
+.tbl th{color:var(--muted);font-weight:500}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr.big td{background:var(--warn-soft)}
+.fix{display:grid;gap:8px;margin-top:8px}
+.fix div{font-size:.95em}
+.fix b{display:block;font:500 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.fix .good b{color:var(--good)} .fix .bad b{color:var(--bad)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin:0 4px 0 10px;border-radius:2px}
+.legend i:first-child{margin-left:0}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="top">
+    <div class="brand"><a href="./" title="Back to the artifacts index">riemann hypothesis guide</a></div>
+    <div class="prog" id="prog" role="tablist" aria-label="Frames"></div>
+  </div>
+
+  <div class="stage" id="stage">
+
+    <!-- 0 start -->
+    <section class="frame solo on" data-title="Start" aria-label="Start">
+      <div>
+        <div class="eyebrow">The Riemann Hypothesis, one small step at a time</div>
+        <h1>Why does a question about zeros of a function say something about prime numbers?</h1>
+        <p class="lede">The <span class="t" data-k="rh">Riemann Hypothesis</span> is a claim about where a function called the <span class="t" data-k="zeta">zeta function</span> is zero. It matters because those zeros are the frequencies of <b>waves hidden inside the primes</b>. This guide builds that picture from first-year calculus, one frame at a time, with one small model per idea. Hover or tap any dotted word for a plain definition.</p>
+        <ol class="map" aria-label="Jump to a part">
+          <li><button type="button" data-go="1"><span class="n">1</span><b>Counting primes</b>the staircase and its smooth curve</button></li>
+          <li><button type="button" data-go="3"><span class="n">2</span><b>Euler's series</b>sum over integers, product over primes</button></li>
+          <li><button type="button" data-go="5"><span class="n">3</span><b>Past the fence</b>complex numbers, continuation</button></li>
+          <li><button type="button" data-go="8"><span class="n">4</span><b>The zeros</b>trivial ones, and the critical line</button></li>
+          <li><button type="button" data-go="10"><span class="n">5</span><b>Waves in the primes</b>why the line matters</button></li>
+          <li><button type="button" data-go="13"><span class="n">6</span><b>Review notes</b>fixes to the source post</button></li>
+        </ol>
+        <p class="hint" style="margin-top:14px">The hypothesis is an unproved conjecture. This guide explains what it says and why it matters; it does not assess any claimed proof. Use the arrow keys or the buttons below to move.</p>
+      </div>
+    </section>
+
+    <!-- 1 primes staircase -->
+    <section class="frame" data-title="The prime staircase">
+      <div class="txt">
+        <div class="eyebrow">Step 1 · Counting primes</div>
+        <h2>The primes make a staircase</h2>
+        <p>A <span class="t" data-k="prime">prime</span> is a whole number above 1 that only 1 and itself divide: 2, 3, 5, 7, 11, 13 … Every whole number above 1 is a product of primes, yet the primes show no obvious rhythm.</p>
+        <p>To study them, count them. <span class="t" data-k="pix">π(x)</span> is the number of primes up to <code>x</code>. Up to 10 there are four (2, 3, 5, 7), so π(10) = 4. Here π has nothing to do with circles.</p>
+        <p>Graph π(x) and you get a staircase: flat, then a jump of 1 at each prime. The irregular spacing of the steps is the whole puzzle.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: count the primes up to x</h4>
+        <div class="controls"><label for="p1x">x</label><input type="range" id="p1x" min="2" max="100" step="1" value="30"></div>
+        <svg class="chart" id="p1Chart" viewBox="0 0 460 190" role="img" aria-label="Staircase of the prime counting function"></svg>
+        <div class="cells" id="p1Cells"></div>
+        <div class="readout" id="p1Out"></div>
+      </div>
+    </section>
+
+    <!-- 2 PNT -->
+    <section class="frame" data-title="A smooth curve for the staircase">
+      <div class="txt">
+        <div class="eyebrow">Step 2 · The Prime Number Theorem</div>
+        <h2>A smooth curve follows the staircase</h2>
+        <p>The <span class="t" data-k="pnt">Prime Number Theorem</span> (proved in the 1890s) says π(x) is close to <code>x / ln x</code> for large <code>x</code>: the <b>percentage</b> error shrinks toward zero.</p>
+        <p>The catch is the raw gap. It keeps growing, so a claim about the percentage hides the interesting part. A better smooth curve is <span class="t" data-k="li">Li(x)</span>, the area under <code>1 / ln t</code>. Its gap is far smaller.</p>
+        <p>The Riemann Hypothesis is a statement about how large that gap, between π(x) and Li(x), can ever get.</p>
+        <p class="hint">Added: the source post compares with <code>x / ln x</code>; Li(x) is the curve the hypothesis is really about (see step 13).</p>
+      </div>
+      <div class="demo">
+        <h4>Model: how far off is each smooth curve?</h4>
+        <div class="controls" id="p2Btns" role="group" aria-label="Curve">
+          <button type="button" data-m="0" aria-pressed="true">x / ln x</button>
+          <button type="button" data-m="1" aria-pressed="false">Li(x)</button>
+        </div>
+        <table class="tbl" id="p2Tbl"></table>
+        <div class="readout" id="p2Out"></div>
+      </div>
+    </section>
+
+    <!-- 3 zeta real -->
+    <section class="frame" data-title="Euler's series">
+      <div class="txt">
+        <div class="eyebrow">Step 3 · The zeta function, first look</div>
+        <h2>Add up 1 / nˢ over all whole numbers</h2>
+        <p>For a real number <code>s</code>, <code>ζ(s) = 1 + 1/2ˢ + 1/3ˢ + 1/4ˢ + …</code> is a <span class="t" data-k="pseries">p-series</span> from second-semester calculus. For <code>s &gt; 1</code> the terms shrink fast enough and the sum settles. For <code>s = 1</code> it is the <span class="t" data-k="harmonic">harmonic series</span>, which grows forever.</p>
+        <p>At <code>s = 2</code> the sum is <span class="t" data-k="basel">π²/6 ≈ 1.645</span>, a result of Euler in 1734. As <code>s</code> grows, ζ(s) falls toward 1. As <code>s</code> slides down to 1 from the right, it blows up.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: running total of 1 + 1/2ˢ + 1/3ˢ + …</h4>
+        <div class="controls">
+          <label for="z3s">s</label><input type="range" id="z3s" min="5" max="50" step="1" value="20">
+          <label for="z3n">Terms</label><input type="range" id="z3n" min="1" max="200" step="1" value="30">
+        </div>
+        <svg class="chart" id="z3Chart" viewBox="0 0 460 190" role="img" aria-label="Running total of the zeta series"></svg>
+        <div class="readout" id="z3Out"></div>
+      </div>
+    </section>
+
+    <!-- 4 Euler product -->
+    <section class="frame" data-title="Sum equals product">
+      <div class="txt">
+        <div class="eyebrow">Step 4 · Euler's golden key</div>
+        <h2>The same number, built from primes only</h2>
+        <p>In 1737 Euler showed that for <code>s &gt; 1</code> the sum over all whole numbers equals a <span class="t" data-k="product">product over all primes</span>: <code>1/(1 − 2⁻ˢ) · 1/(1 − 3⁻ˢ) · 1/(1 − 5⁻ˢ) · …</code></p>
+        <p>Why: write each bracket as a <span class="t" data-k="geometric">geometric series</span> and multiply them out. Because every whole number splits into primes in exactly <span class="t" data-k="unique">one way</span>, each whole number shows up exactly once.</p>
+        <p>That one equation joins continuous analysis (left) to the primes (right). It also shows ζ(s) is never zero when the real part of <code>s</code> exceeds 1.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: multiply in one prime at a time</h4>
+        <div class="controls">
+          <label for="z4s">s</label><input type="range" id="z4s" min="15" max="40" step="1" value="20">
+          <label for="z4k">Primes used</label><input type="range" id="z4k" min="1" max="25" step="1" value="6">
+        </div>
+        <div class="rowlab">whole numbers 2 to 60 that the chosen primes can build (dim = not yet reached)</div>
+        <div class="cells" id="z4Cells"></div>
+        <div class="readout" id="z4Out"></div>
+      </div>
+    </section>
+
+    <!-- 5 complex -->
+    <section class="frame" data-title="Complex inputs">
+      <div class="txt">
+        <div class="eyebrow">Step 5 · A small step past Calculus I</div>
+        <h2>Let s be a point on a plane</h2>
+        <p>Riemann let <code>s = a + bi</code>, where <span class="t" data-k="imag">i</span> is the square root of −1. Now <code>s</code> is a point on a <span class="t" data-k="cplane">plane</span>: <code>a</code> across, <code>b</code> up.</p>
+        <p>Each term <code>1/nˢ</code> becomes an arrow of length <code>n⁻ᵃ</code> that turns as <code>n</code> grows. Adding the terms is walking along those arrows.</p>
+        <p>For <code>a &gt; 1</code> the walk spirals into one point. For <code>a ≤ 1</code> it never settles, so the formula stops working. The next frames fix that.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: walk along the terms of 1 + 2⁻ˢ + 3⁻ˢ + …</h4>
+        <div class="controls">
+          <label for="z5a">a (real part)</label><input type="range" id="z5a" min="2" max="30" step="1" value="15">
+          <label for="z5b">b (imaginary part)</label><input type="range" id="z5b" min="0" max="40" step="1" value="6">
+          <label for="z5n">Terms</label><input type="range" id="z5n" min="1" max="300" step="1" value="150">
+        </div>
+        <svg class="chart" id="z5Chart" viewBox="0 0 460 240" role="img" aria-label="Path of partial sums in the complex plane"></svg>
+        <div class="readout" id="z5Out"></div>
+      </div>
+    </section>
+
+    <!-- 6 geometric continuation -->
+    <section class="frame" data-title="Analytic continuation">
+      <div class="txt">
+        <div class="eyebrow">Step 6 · Beyond the fence</div>
+        <h2>A formula can outlive its series</h2>
+        <p>Remember <code>1 + x + x² + x³ + …</code>. It settles only when <code>|x| &lt; 1</code>. At <code>x = 2</code> it explodes. Yet inside the fence it equals <code>1 / (1 − x)</code>, and that fraction works almost everywhere: it gives −1 at <code>x = 2</code> and 1/6 at <code>x = −5</code>.</p>
+        <p>The series was only a local recipe. <span class="t" data-k="continuation">Analytic continuation</span> does the same for ζ(s): the sum is the recipe for <code>a &gt; 1</code>, and there is exactly one way to extend it. That is because a <span class="t" data-k="holo">complex-differentiable</span> function is rigid: agree on a patch, agree everywhere it is defined.</p>
+        <p>The extended ζ blows up at one point only, <code>s = 1</code>.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: series vs. the formula behind it</h4>
+        <div class="controls">
+          <label for="z6x">x</label><input type="range" id="z6x" min="-30" max="30" step="1" value="20">
+          <label for="z6n">Terms</label><input type="range" id="z6n" min="1" max="15" step="1" value="8">
+        </div>
+        <svg class="chart" id="z6Chart" viewBox="0 0 460 190" role="img" aria-label="Graph of 1/(1-x) with the region where the series works"></svg>
+        <div class="readout" id="z6Out"></div>
+      </div>
+    </section>
+
+    <!-- 7 alternating -->
+    <section class="frame" data-title="Crossing into the strip">
+      <div class="txt">
+        <div class="eyebrow">Step 7 · The first crossing</div>
+        <h2>Flip the signs and the sum settles</h2>
+        <p>For <code>a &gt; 1</code>, take ζ(s), subtract <code>2¹⁻ˢ · ζ(s)</code>. Every even term flips sign and you get <code>1 − 1/2ˢ + 1/3ˢ − 1/4ˢ + …</code>. So <code>ζ(s) = (that sum) / (1 − 2¹⁻ˢ)</code>.</p>
+        <p>The right side settles for every <code>a &gt; 0</code> (an <span class="t" data-k="altseries">alternating series</span>), so it carries ζ across the strip <code>0 &lt; a &lt; 1</code> with no hitch. At <code>s = 1</code> the bottom is 0: the one spike.</p>
+        <p class="hint">The model uses real <code>s</code> for clarity; the same formula holds for complex <code>s</code>.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: alternating partial sums</h4>
+        <div class="controls">
+          <label for="z7s">s</label><input type="range" id="z7s" min="1" max="30" step="1" value="5">
+          <label for="z7n">Terms</label><input type="range" id="z7n" min="1" max="40" step="1" value="12">
+        </div>
+        <svg class="chart" id="z7Chart" viewBox="0 0 460 190" role="img" aria-label="Partial sums of the alternating series"></svg>
+        <div class="readout" id="z7Out"></div>
+      </div>
+    </section>
+
+    <!-- 8 functional equation -->
+    <section class="frame" data-title="The mirror and trivial zeros">
+      <div class="txt">
+        <div class="eyebrow">Step 8 · The functional equation</div>
+        <h2>A mirror reaches the far left</h2>
+        <p>Riemann proved the <span class="t" data-k="funceq">functional equation</span>: <code>ζ(s) = 2ˢ π ˢ⁻¹ sin(πs/2) Γ(1−s) ζ(1−s)</code>. If <code>s</code> is far left, then <code>1 − s</code> is far right, where the original sum works.</p>
+        <p><span class="t" data-k="gamma">Γ</span> is a smooth version of the factorial. The only factor that can vanish is <code>sin(πs/2)</code>, and it does at <code>s = −2, −4, −6, …</code>. These are the <span class="t" data-k="trivial">trivial zeros</span>. (At 0 and the positive even numbers other factors blow up and cancel it, so there is no zero there.)</p>
+      </div>
+      <div class="demo">
+        <h4>Model: ζ(s) on the real line</h4>
+        <div class="controls"><label for="z8s">s</label><input type="range" id="z8s" min="-100" max="30" step="1" value="-20"></div>
+        <svg class="chart" id="z8Chart" viewBox="0 0 460 200" role="img" aria-label="Zeta function on the real line with trivial zeros"></svg>
+        <div class="readout" id="z8Out"></div>
+      </div>
+    </section>
+
+    <!-- 9 zeros plane -->
+    <section class="frame" data-title="The critical line">
+      <div class="txt">
+        <div class="eyebrow">Step 9 · The statement</div>
+        <h2>All the action sits in one strip</h2>
+        <p>Every other zero lies in the <span class="t" data-k="strip">critical strip</span>, <code>0 &lt; a &lt; 1</code>. These are the <span class="t" data-k="nontriv">non-trivial zeros</span>. The lowest is near <code>½ + 14.13i</code>, and they come in conjugate pairs <code>a ± bi</code>.</p>
+        <p>The <span class="t" data-k="rh">Riemann Hypothesis</span>: every non-trivial zero has real part exactly ½, so all lie on the <span class="t" data-k="cline">critical line</span> <code>s = ½ + bi</code>.</p>
+        <p>Computers have checked more than ten trillion zeros, and every one sits on the line. A check of finitely many is not a proof for infinitely many.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: the strip, the line and the zeros</h4>
+        <div class="controls">
+          <label for="z9n">Pairs of zeros shown</label><input type="range" id="z9n" min="1" max="20" step="1" value="8">
+          <button type="button" id="z9r" aria-pressed="false">Move the lowest zero off the line (hypothetical)</button>
+        </div>
+        <svg class="chart" id="z9Chart" viewBox="0 0 460 210" role="img" aria-label="Complex plane with the critical strip and zeros"></svg>
+        <div class="readout" id="z9Out"></div>
+      </div>
+    </section>
+
+    <!-- 10 waves -->
+    <section class="frame" data-title="Each zero is a wave">
+      <div class="txt">
+        <div class="eyebrow">Step 10 · Why zeros matter for primes</div>
+        <h2>A zero becomes a wave in the prime count</h2>
+        <p>Riemann's <span class="t" data-k="explicit">explicit formula</span> turns the prime count into a smooth main term minus a sum over zeros <code>ρ</code> of <code>xᵖ / ρ</code>.</p>
+        <p>Split one term: <code>xᵃ⁺ᵇⁱ = xᵃ · xᵇⁱ</code>. The second factor, <code>xᵇⁱ = cos(b ln x) + i sin(b ln x)</code> by <span class="t" data-k="eulerf">Euler's formula</span>, never grows: it only oscillates. A conjugate pair leaves a pure cosine.</p>
+        <p>The first factor, <code>xᵃ</code>, sets the <b>height</b> of the wave. So the real part <code>a</code> of a zero decides how big its swings get.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: the wave from the lowest zero, 2·Re(xᵖ/ρ), x on a log scale</h4>
+        <div class="controls"><label for="z10a">Real part a of the zero</label><input type="range" id="z10a" min="50" max="95" step="5" value="80"></div>
+        <svg class="chart" id="z10Chart" viewBox="0 0 460 210" role="img" aria-label="Oscillating wave from one zero pair"></svg>
+        <div class="legend hint"><i style="background:var(--good)"></i>a = ½ (on the line) <i style="background:var(--warn)"></i>chosen a</div>
+        <div class="readout" id="z10Out"></div>
+      </div>
+    </section>
+
+    <!-- 11 staircase rebuild -->
+    <section class="frame" data-title="Rebuilding the staircase">
+      <div class="txt">
+        <div class="eyebrow">Step 11 · Waves add up to steps</div>
+        <h2>Add the waves and the staircase appears</h2>
+        <p>Just as a <span class="t" data-k="fourier">Fourier series</span> piles cosines up into a sharp square wave, adding the waves of more and more zeros carves the smooth main term into crisp prime steps.</p>
+        <p>The model uses <span class="t" data-k="psi">ψ(x)</span>, a prime count that adds <code>ln p</code> at each prime power. It has the cleanest formula and carries the same information as π(x).</p>
+        <p>At zero pairs you see only the smooth curve. Slide up and the steps sharpen, with some ringing near each jump, as in any Fourier sum.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: ψ(x) rebuilt from the first n pairs of zeros</h4>
+        <div class="controls"><label for="z11k">Pairs of zeros (n)</label><input type="range" id="z11k" min="0" max="20" step="1" value="6"></div>
+        <svg class="chart" id="z11Chart" viewBox="0 0 460 230" role="img" aria-label="Prime staircase and its reconstruction from zeros"></svg>
+        <div class="legend hint"><i style="background:var(--muted)"></i>true ψ(x) <i style="background:var(--accent)"></i>rebuilt from n pairs</div>
+        <div class="readout" id="z11Out"></div>
+      </div>
+    </section>
+
+    <!-- 12 leash -->
+    <section class="frame" data-title="The leash">
+      <div class="txt">
+        <div class="eyebrow">Step 12 · What the hypothesis buys</div>
+        <h2>Every wave stays on a √x leash</h2>
+        <p>If every zero has <code>a = ½</code>, every wave has height about <code>√x</code>, and the primes stay as close to Li(x) as a <span class="t" data-k="bigO">fair coin</span> would allow.</p>
+        <p>Precisely, the hypothesis is equivalent to <code>|π(x) − Li(x)| &lt; √x · ln x / (8π)</code> for all <code>x ≥ 2657</code> (a result of <span class="t" data-k="schoen">Schoenfeld</span>).</p>
+        <p>One zero at, say, <code>a = 0.9</code> would add a wave of height about <code>x⁰·⁹</code>, far above √x: big clusters and long gaps. Press the buttons to see the real error with <code>x / ln x</code> and with Li(x).</p>
+      </div>
+      <div class="demo">
+        <h4>Model: the real gap, up to x = 100,000</h4>
+        <div class="controls" id="z12Btns" role="group" aria-label="Which gap">
+          <button type="button" data-m="0" aria-pressed="false">π(x) − x/ln x</button>
+          <button type="button" data-m="1" aria-pressed="true">π(x) − Li(x)</button>
+        </div>
+        <div class="controls">
+          <label for="z12x">Range</label><input type="range" id="z12x" min="0" max="5" step="1" value="5">
+          <button type="button" id="z12l" aria-pressed="true">Show the leash</button>
+        </div>
+        <svg class="chart" id="z12Chart" viewBox="0 0 460 210" role="img" aria-label="Gap between the prime count and a smooth curve"></svg>
+        <div class="readout" id="z12Out"></div>
+      </div>
+    </section>
+
+    <!-- 13 corrections -->
+    <section class="frame" data-title="Review notes">
+      <div class="txt">
+        <div class="eyebrow">Step 13 · Checked against the source post</div>
+        <h2>Eight places the source post is loose or wrong</h2>
+        <p>This guide follows the argument of a blog post, <em>Waves Hidden Inside the Primes</em>. Its overall story is sound. A few statements are wrong or too loose, and each was fixed in the frames before this one.</p>
+        <p>Pick an item to see what the post said, what is correct, and why it matters. The two that change the picture most are the smooth curve (item 1) and the size of the error (item 3).</p>
+        <p class="hint">All corrections here are added by this guide, not taken from the post.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: pick a statement</h4>
+        <div class="controls" id="z13Btns" role="group" aria-label="Item"></div>
+        <div class="card"><div class="fix" id="z13Card"></div></div>
+        <div class="readout" id="z13Out"></div>
+      </div>
+    </section>
+
+    <!-- 14 summary -->
+    <section class="frame solo" data-title="Summary">
+      <div>
+        <div class="eyebrow">Summary</div>
+        <h2>From counting primes to waves</h2>
+        <div class="recap" style="margin-top:12px">
+          <div><b>Prime staircase</b>π(x) counts primes up to x; Li(x) is its smooth curve.</div>
+          <div><b>ζ(s)</b>1 + 1/2ˢ + 1/3ˢ + … settles for s &gt; 1; ζ(2) = π²/6.</div>
+          <div><b>Euler product</b>The same value is a product over primes, so ζ ties integers to primes.</div>
+          <div><b>Complex s</b>s = a + bi is a point on a plane; terms become turning arrows.</div>
+          <div><b>Continuation</b>A formula outlives its series, like 1/(1 − x). ζ extends uniquely, with one spike at s = 1.</div>
+          <div><b>Two bridges</b>The alternating series covers 0 &lt; a &lt; 1; the functional equation covers the rest.</div>
+          <div><b>Zeros</b>Trivial at −2, −4, −6 …; non-trivial ones all lie in the strip 0 &lt; a &lt; 1.</div>
+          <div><b>Waves</b>Each zero adds a wave of height about xᵃ and frequency set by b.</div>
+          <div><b>The hypothesis</b>Every non-trivial zero has a = ½, so every wave stays within about √x, and the primes hug Li(x).</div>
+        </div>
+        <p class="src">Based on the blog post "Waves Hidden Inside the Primes: A Rusty Calculus Guide to the Riemann Hypothesis". The post mentions reports of an AI-assisted proof; this guide does not assess them, and the hypothesis is presented as open. Step 13 lists corrections to the post. Added background, not from the post: Li(x), the ψ(x) model, Schoenfeld's bound, the count of checked zeros and the whole of step 13. Numbers in the models are computed live in the page.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="bottom">
+    <button class="nav" id="prev" type="button">← Back</button>
+    <div class="ct" id="ct"></div>
+    <span class="kbd">← → keys</span>
+    <button class="nav primary" id="next" type="button">Next →</button>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+(function(){
+function $(id){return document.getElementById(id);}
+function f(x,d){d=d===undefined?2:d;var p=Math.pow(10,d),r=Math.round(x*p)/p;if(Object.is(r,-0))r=0;return String(r);}
+function fmt(x,d){return Number(x).toLocaleString("en-US",{maximumFractionDigits:d===undefined?0:d,minimumFractionDigits:d===undefined?0:d});}
+
+/* ---------- glossary ---------- */
+var G={
+rh:["Riemann Hypothesis","The unproved claim that every non-trivial zero of the zeta function has real part exactly ½. It is one of the Clay Millennium Prize problems."],
+zeta:["Zeta function ζ(s)","A function built from the sum 1 + 1/2ˢ + 1/3ˢ + …, extended to almost every complex number. Euler studied it for real s; Riemann for complex s."],
+prime:["Prime","A whole number above 1 divisible only by 1 and itself: 2, 3, 5, 7, 11 …"],
+pix:["π(x)","The prime counting function: how many primes are at most x. Unrelated to the circle constant."],
+pnt:["Prime Number Theorem","The fact that π(x) is close to x / ln x for large x, in the sense that the ratio tends to 1. Proved independently by Hadamard and de la Vallée Poussin in 1896."],
+li:["Li(x)","The area under 1 / ln t from 2 up to x (plus a fixed 1.045 in the usual convention). A much closer smooth fit to π(x) than x / ln x."],
+pseries:["p-series","The series 1 + 1/2ᵖ + 1/3ᵖ + …. It settles when p > 1 and grows without bound when p ≤ 1."],
+harmonic:["Harmonic series","1 + 1/2 + 1/3 + 1/4 + …. The terms shrink, but the total grows forever, slowly, like ln n."],
+basel:["Basel problem","The question of the exact value of 1 + 1/4 + 1/9 + 1/16 + …, posed in 1650. Euler found π²/6 in 1734."],
+product:["Euler product","An infinite product with one factor 1/(1 − p⁻ˢ) per prime p. For real part of s above 1 it equals the zeta series."],
+geometric:["Geometric series","1 + r + r² + r³ + … = 1 / (1 − r) when |r| < 1."],
+unique:["Unique factorization","Every whole number above 1 splits into primes in exactly one way (ignoring order). It is why each integer appears once in the product."],
+imag:["i","The imaginary unit, with i² = −1. A complex number is a + bi."],
+cplane:["Complex plane","The plane whose points are complex numbers a + bi: a measured across, b measured up."],
+continuation:["Analytic continuation","Extending a function beyond the region where its defining formula works, in the one way that keeps it complex-differentiable."],
+holo:["Complex-differentiable (holomorphic)","A function with a derivative in every direction of the plane. This is so restrictive that agreeing on a small patch forces agreeing everywhere on a connected region."],
+altseries:["Alternating series","A series whose terms alternate in sign and shrink to 0. Such a series always settles."],
+funceq:["Functional equation","Riemann's identity tying ζ(s) to ζ(1 − s), so values on the left of the plane are known from values on the right."],
+gamma:["Gamma function Γ","Euler's smooth extension of the factorial: Γ(n) = (n − 1)! for whole n ≥ 1."],
+trivial:["Trivial zeros","The zeros of ζ at s = −2, −4, −6, …. They come straight from the sine factor in the functional equation and say nothing deep about primes."],
+strip:["Critical strip","The vertical band of the complex plane with real part between 0 and 1."],
+nontriv:["Non-trivial zeros","The zeros of ζ other than −2, −4, −6, …. All lie inside the critical strip."],
+cline:["Critical line","The vertical line with real part ½, i.e. the points ½ + bi."],
+explicit:["Explicit formula","Riemann's formula writing the prime count as a smooth main term minus a sum, over the non-trivial zeros ρ, of terms xᵖ / ρ."],
+eulerf:["Euler's formula","e^(iθ) = cos θ + i sin θ. It makes x^(bi) = e^(i·b·ln x) a pure oscillation."],
+fourier:["Fourier series","Writing a pattern as a sum of cosine and sine waves of different frequencies."],
+psi:["ψ(x)","The Chebyshev function: the sum of ln p over every prime power pᵏ up to x. A weighted prime count with an especially clean zero formula."],
+bigO:["Fair-coin size","Random fluctuations of n independent fair choices are typically about √n. The √x leash matches that scale."],
+schoen:["Schoenfeld's bound","A 1976 theorem: the Riemann Hypothesis is true exactly when |π(x) − Li(x)| < √x · ln x / (8π) for all x ≥ 2657."]
+};
+var tip=$("tip");
+document.querySelectorAll(".t[data-k]").forEach(function(el){
+  var g=G[el.dataset.k]; if(!g)return;
+  el.setAttribute("tabindex","0"); el.setAttribute("aria-label",el.textContent+": "+g[1]);
+});
+function show(el){
+  var g=G[el.dataset.k]; if(!g)return;
+  tip.innerHTML="<b></b><span></span>"; tip.firstChild.textContent=g[0]; tip.lastChild.textContent=g[1];
+  tip.classList.add("on");
+  var r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+  var x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2));
+  var y=r.top-h-8; if(y<8)y=r.bottom+8;
+  tip.style.left=x+"px"; tip.style.top=y+"px";
+}
+function hide(){tip.classList.remove("on");}
+function termOf(e){return e.target.closest&&e.target.closest(".t[data-k]");}
+document.addEventListener("mouseover",function(e){var t=termOf(e); if(t)show(t);});
+document.addEventListener("mouseout",function(e){if(termOf(e))hide();});
+document.addEventListener("focusin",function(e){var t=termOf(e); if(t)show(t);});
+document.addEventListener("focusout",hide);
+document.addEventListener("click",function(e){var t=termOf(e); if(t)show(t); else hide();});
+document.addEventListener("scroll",hide,true);
+
+/* ---------- deck navigation ---------- */
+var frames=[].slice.call(document.querySelectorAll(".frame")), cur=0, prog=$("prog");
+frames.forEach(function(fr,i){
+  var b=document.createElement("button"); b.type="button"; b.title=(i+1)+". "+fr.dataset.title;
+  b.setAttribute("aria-label","Go to frame "+(i+1)+": "+fr.dataset.title);
+  b.onclick=function(){go(i);}; prog.appendChild(b);
+});
+function go(i,noHash){
+  cur=Math.max(0,Math.min(frames.length-1,i));
+  frames.forEach(function(fr,k){fr.classList.toggle("on",k===cur);});
+  [].forEach.call(prog.children,function(b,k){
+    if(k===cur)b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
+    b.classList.toggle("done",k<cur);
+  });
+  $("ct").innerHTML="<b>"+(cur+1)+"</b> / "+frames.length+" · "+frames[cur].dataset.title;
+  $("prev").disabled=cur===0; $("next").disabled=cur===frames.length-1;
+  frames[cur].scrollTop=0; hide();
+  if(!noHash){try{history.replaceState(null,"","#step-"+(cur+1));}catch(e){}}
+}
+$("prev").onclick=function(){go(cur-1);};
+$("next").onclick=function(){go(cur+1);};
+document.addEventListener("keydown",function(e){
+  var tg=e.target.tagName; if(tg==="INPUT"||tg==="SELECT"||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==="ArrowRight"||e.key==="PageDown"){go(cur+1);e.preventDefault();}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){go(cur-1);e.preventDefault();}
+  else if(e.key==="Home"){go(0);}
+  else if(e.key==="End"){go(frames.length-1);}
+  else if(e.key==="Escape")hide();
+});
+document.querySelectorAll("[data-go]").forEach(function(b){b.onclick=function(){go(+b.dataset.go);};});
+function fromHash(){var m=/^#step-(\d+)$/.exec(location.hash); go(m?+m[1]-1:0,true);}
+addEventListener("hashchange",fromHash);
+
+/* ---------- helpers ---------- */
+function bindGroup(id,onpick){
+  var btns=document.querySelectorAll("#"+id+" button");
+  btns.forEach(function(b){b.onclick=function(){
+    btns.forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});
+    onpick(+b.dataset.m);
+  };});
+}
+function toggle(id,fn){var b=$(id);b.onclick=function(){var v=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(v));fn(v);};}
+function AX(W,H,l,r,t,b,x0,x1,y0,y1){return{
+  X:function(v){return l+(v-x0)/(x1-x0)*(W-l-r);},
+  Y:function(v){return H-b-(v-y0)/(y1-y0)*(H-t-b);},
+  W:W,H:H,l:l,r:r,t:t,b:b,x0:x0,x1:x1,y0:y0,y1:y1};}
+function path(pts,a,stroke,w,dash,op){
+  if(!pts.length)return "";
+  var d="";pts.forEach(function(p,i){d+=(i?"L":"M")+a.X(p[0]).toFixed(1)+" "+a.Y(p[1]).toFixed(1);});
+  return '<path d="'+d+'" fill="none" stroke="'+stroke+'" stroke-width="'+(w||1.6)+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+(op?' opacity="'+op+'"':'')+' stroke-linejoin="round"/>';
+}
+function line(x1,y1,x2,y2,stroke,w,dash){return '<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+stroke+'" stroke-width="'+(w||1)+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/>';}
+function text(x,y,s,anchor,fill){return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="'+(anchor||"middle")+'"'+(fill?' style="fill:'+fill+'"':'')+'>'+s+'</text>';}
+function dot(x,y,r,fill,stroke){return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r+'" fill="'+fill+'"'+(stroke?' stroke="'+stroke+'" stroke-width="1.5"':'')+'/>';}
+function frameBox(a){return '<rect x="'+a.l+'" y="'+a.t+'" width="'+(a.W-a.l-a.r)+'" height="'+(a.H-a.t-a.b)+'" fill="none" stroke="var(--line)"/>';}
+function niceTicks(lo,hi,n){var span=hi-lo,st=Math.pow(10,Math.floor(Math.log10(span/n))),m=span/n/st;st*=m>5?10:m>2?5:m>1?2:1;var o=[];for(var v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)o.push(Math.round(v/st)*st);return o;}
+function yTicks(a,fmtf){var s="";niceTicks(a.y0,a.y1,4).forEach(function(v){s+=line(a.l,a.Y(v),a.W-a.r,a.Y(v),"var(--line)",0.6)+text(a.l-4,a.Y(v)+4,(fmtf||String)(v),"end");});return s;}
+
+/* ---------- numerics (all computed live) ---------- */
+var NMAX=100000, comp=new Uint8Array(NMAX+1), PI=new Int32Array(NMAX+1), PR=[];
+for(var i=2;i<=NMAX;i++){ if(!comp[i]){PR.push(i);for(var j=i*i;j<=NMAX;j+=i)comp[j]=1;} PI[i]=PI[i-1]+(comp[i]?0:1); }
+var LI=new Float64Array(NMAX+1); // Li(n): area under 1/ln t from 2 to n, plus li(2)=1.04516
+(function(){var g=function(t){return 1/Math.log(t);};LI[2]=1.0451637801;
+ for(var n=3;n<=NMAX;n++){var a=n-1,h=0.25;LI[n]=LI[n-1]+(g(a)+4*g(a+h)+2*g(a+2*h)+4*g(a+3*h)+g(n))*h/3;}})();
+function gamma(z){
+  if(z<0.5)return Math.PI/(Math.sin(Math.PI*z)*gamma(1-z));
+  z-=1;var c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7],x=c[0];
+  for(var i=1;i<9;i++)x+=c[i]/(z+i);
+  var t=z+7.5;return Math.sqrt(2*Math.PI)*Math.pow(t,z+0.5)*Math.exp(-t)*x;
+}
+var BERN=[1/6,-1/30,1/42,-1/30];
+function zetaEM(s){ // Euler-Maclaurin, real s>0, s!=1
+  var N=30,sum=0,n;for(n=1;n<N;n++)sum+=Math.pow(n,-s);
+  sum+=Math.pow(N,1-s)/(s-1)+0.5*Math.pow(N,-s);
+  for(var k=1;k<=4;k++){var ff=1,q=1,j;for(j=2;j<=2*k;j++)ff*=j;for(j=0;j<2*k-1;j++)q*=(s+j);sum+=BERN[k-1]/ff*q*Math.pow(N,-s-2*k+1);}
+  return sum;
+}
+function zetaR(s){
+  if(Math.abs(s-1)<1e-12)return Infinity;
+  if(s>0)return zetaEM(s);
+  if(s===0)return -0.5;
+  if(Number.isInteger(s)&&s%2===0)return 0;
+  return Math.pow(2,s)*Math.pow(Math.PI,s-1)*Math.sin(Math.PI*s/2)*gamma(1-s)*zetaEM(1-s);
+}
+function zetaC(a,b){ // Euler-Maclaurin, complex s=a+bi, a>0
+  var N=60,sr=0,si=0,n,l,r;
+  for(n=1;n<N;n++){l=Math.log(n);r=Math.exp(-a*l);sr+=r*Math.cos(b*l);si-=r*Math.sin(b*l);}
+  l=Math.log(N);
+  var rN=Math.exp((1-a)*l),nr=rN*Math.cos(b*l),ni=-rN*Math.sin(b*l),dr=a-1,di=b,d=dr*dr+di*di;
+  sr+=(nr*dr+ni*di)/d;si+=(ni*dr-nr*di)/d;
+  r=Math.exp(-a*l);sr+=0.5*r*Math.cos(b*l);si-=0.5*r*Math.sin(b*l);
+  for(var k=1;k<=4;k++){
+    var ff=1,j;for(j=2;j<=2*k;j++)ff*=j;
+    var qr=1,qi=0;for(j=0;j<2*k-1;j++){var t=qr*(a+j)-qi*b;qi=qr*b+qi*(a+j);qr=t;}
+    var pw=Math.exp(-(a+2*k-1)*l),ur=pw*Math.cos(b*l),ui=-pw*Math.sin(b*l);
+    sr+=BERN[k-1]/ff*(qr*ur-qi*ui);si+=BERN[k-1]/ff*(qr*ui+qi*ur);
+  }
+  return [sr,si];
+}
+function etaR(s){var S=0,prev=0,N=4000;for(var k=1;k<=N;k++){prev=S;S+=(k%2?1:-1)*Math.pow(k,-s);}return (S+prev)/2;}
+var ZEROS=[14.134725,21.022040,25.010858,30.424876,32.935062,37.586178,40.918719,43.327073,48.005151,49.773832,52.970321,56.446248,59.347044,60.831779,65.112544,67.079811,69.546402,72.067158,75.704691,77.144840];
+
+/* ---------- 1 staircase ---------- */
+var p1a=AX(460,190,34,12,12,26,0,100,0,26);
+function p1(){
+  var x=+$("p1x").value,full=[],part=[],n;
+  for(n=0;n<=100;n+=0.5){var v=PI[Math.floor(n)];full.push([n,v]);if(n<=x)part.push([n,v]);}
+  var s=frameBox(p1a)+yTicks(p1a);
+  niceTicks(0,100,5).forEach(function(v){s+=text(p1a.X(v),p1a.H-10,v);});
+  s+=path(full,p1a,"var(--line)",2)+path(part,p1a,"var(--accent)",2.4)+dot(p1a.X(x),p1a.Y(PI[x]),5,"var(--accent)");
+  $("p1Chart").innerHTML=s;
+  var cells="";PR.slice(0,25).forEach(function(p){cells+='<span class="cell '+(p<=x?'acc':'zero')+'">'+p+'</span>';});
+  $("p1Cells").innerHTML=cells;
+  var q=x+1;while(comp[q]||q<2)q++;
+  $("p1Out").innerHTML="<div>π("+x+") = "+PI[x]+" : the primes up to "+x+" are the highlighted numbers.</div><div>Next prime after "+x+": "+q+" (jump of 1 at x = "+q+").</div>";
+}
+$("p1x").oninput=p1;
+
+/* ---------- 2 PNT table ---------- */
+var p2m=0, P2X=[10,100,1000,10000,100000];
+function p2(){
+  var h='<tr><th>x</th><th>π(x)</th><th>'+(p2m?'Li(x)':'x / ln x')+'</th><th>gap</th><th>gap / π(x)</th></tr>',last=null;
+  P2X.forEach(function(x){
+    var ap=p2m?LI[x]:x/Math.log(x),gap=PI[x]-ap;last=[x,gap];
+    h+='<tr><td>'+fmt(x)+'</td><td>'+fmt(PI[x])+'</td><td>'+fmt(ap,1)+'</td><td>'+(gap>0?'+':'')+fmt(gap,1)+'</td><td>'+fmt(Math.abs(gap)/PI[x]*100,1)+'%</td></tr>';
+  });
+  $("p2Tbl").innerHTML=h;
+  $("p2Out").innerHTML=p2m
+   ?"<div>Li(x): the gap grows slowly, to "+fmt(Math.abs(last[1]),1)+" at x = 100,000, under 0.5% of π(x).</div><div>It is mostly negative: π(x) sits just below Li(x) here.</div>"
+   :"<div>x / ln x: the percentage shrinks, but the raw gap grows to "+fmt(last[1],0)+" at x = 100,000.</div><div>It is always positive here: x / ln x undershoots, it does not swing up and down.</div>";
+}
+bindGroup("p2Btns",function(m){p2m=m;p2();});
+
+/* ---------- 3 zeta real ---------- */
+var z3a=AX(460,190,40,12,12,26,0,200,0,1);
+function z3(){
+  var s=+$("z3s").value/10,N=+$("z3n").value,pts=[],rest=[],S=0,n,all=[];
+  for(n=1;n<=200;n++){S+=Math.pow(n,-s);all.push(S);}
+  var lim=s>1?zetaR(s):null,ymax=Math.max(all[199],lim||0)*1.06;
+  var a=AX(460,190,40,12,12,26,0,200,0,ymax),g=frameBox(a)+yTicks(a,function(v){return f(v,1);});
+  niceTicks(0,200,5).forEach(function(v){g+=text(a.X(v),a.H-10,v);});
+  for(n=1;n<=200;n++)(n<=N?pts:rest).push([n,all[n-1]]);
+  if(lim!==null)g+=line(a.l,a.Y(lim),a.W-a.r,a.Y(lim),"var(--good)",1.4,"5 4");
+  g+=path(rest,a,"var(--line)",2)+path(pts,a,"var(--accent)",2.4)+dot(a.X(N),a.Y(all[N-1]),4,"var(--accent)");
+  g+=text(a.W/2,a.H-0,"terms added","middle");
+  $("z3Chart").innerHTML=g;
+  var o="<div>s = "+f(s,1)+", after "+N+" terms: total = "+f(all[N-1],4)+"</div>";
+  if(lim!==null){o+="<div>Where it settles: ζ("+f(s,1)+") = "+f(lim,4)+" (dashed). Still short by "+f(lim-all[N-1],4)+".</div>";if(Math.abs(s-2)<1e-9)o+="<div>Euler: ζ(2) = π²/6 = "+f(Math.PI*Math.PI/6,4)+".</div>";}
+  else o+="<div>s ≤ 1: the total never settles. It keeps growing"+(s===1?" (harmonic series, about ln n + 0.58).":".")+"</div>";
+  $("z3Out").innerHTML=o;
+}
+$("z3s").oninput=z3;$("z3n").oninput=z3;
+
+/* ---------- 4 Euler product ---------- */
+function z4(){
+  var s=+$("z4s").value/10,K=+$("z4k").value,prod=1,i;
+  for(i=0;i<K;i++)prod*=1/(1-Math.pow(PR[i],-s));
+  var pmax=PR[K-1],reach=0,cells="";
+  for(var n=2;n<=60;n++){var m=n,ok=true;for(i=0;PR[i]<=n;i++)while(m%PR[i]===0)m/=PR[i];ok=true;
+    var mm=n;for(i=0;i<PR.length&&PR[i]<=n;i++){if(mm%PR[i]===0&&PR[i]>pmax)ok=false;}
+    if(ok)reach++;cells+='<span class="cell '+(ok?'acc':'zero')+'" style="min-width:34px;padding:4px 4px">'+n+'</span>';}
+  $("z4Cells").innerHTML=cells;
+  var z=zetaR(s);
+  $("z4Out").innerHTML="<div>s = "+f(s,1)+", first "+K+" primes (up to "+pmax+"): product = "+f(prod,5)+"</div><div>Sum over all whole numbers: ζ("+f(s,1)+") = "+f(z,5)+"</div><div>Gap: "+f(z-prod,5)+". Whole numbers 2 to 60 reached: "+reach+" of 59.</div>";
+}
+$("z4s").oninput=z4;$("z4k").oninput=z4;
+
+/* ---------- 5 complex walk ---------- */
+function z5(){
+  var a=+$("z5a").value/10,b=+$("z5b").value,N=+$("z5n").value,re=0,im=0,pts=[[0,0]],n,l,r;
+  for(n=1;n<=N;n++){l=Math.log(n);r=Math.exp(-a*l);re+=r*Math.cos(b*l);im-=r*Math.sin(b*l);pts.push([re,im]);}
+  var lim=a>1?zetaC(a,b):null,xs=pts.map(function(p){return p[0];}),ys=pts.map(function(p){return p[1];});
+  if(lim){xs.push(lim[0]);ys.push(lim[1]);}
+  var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs),y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+  var cx=(x0+x1)/2,cy=(y0+y1)/2,half=Math.max(x1-x0,y1-y0,0.5)/2*1.15,hx=half*460/240;
+  var A=AX(460,240,10,10,10,10,cx-hx,cx+hx,cy-half,cy+half),g=frameBox(A);
+  if(0>A.x0&&0<A.x1)g+=line(A.X(0),A.t,A.X(0),A.H-A.b,"var(--line)",1);
+  if(0>A.y0&&0<A.y1)g+=line(A.l,A.Y(0),A.W-A.r,A.Y(0),"var(--line)",1);
+  g+=path(pts,A,"var(--accent)",1.6)+dot(A.X(1),A.Y(0),3.5,"var(--muted)")+dot(A.X(re),A.Y(im),5,"var(--accent)");
+  if(lim)g+=dot(A.X(lim[0]),A.Y(lim[1]),6,"none","var(--good)");
+  g+=text(A.l+4,A.t+12,"gray dot = first term (1)","start");
+  $("z5Chart").innerHTML=g;
+  var o="<div>s = "+f(a,1)+" + "+b+"i, after "+N+" terms: total = "+f(re,3)+(im<0?" − ":" + ")+f(Math.abs(im),3)+"i</div>";
+  if(lim)o+="<div>a &gt; 1: the walk homes in on ζ(s) = "+f(lim[0],3)+(lim[1]<0?" − ":" + ")+f(Math.abs(lim[1]),3)+"i (green ring).</div>";
+  else o+="<div>a ≤ 1: the walk keeps wandering; the series has no value here. The continuation (steps 6–8) does.</div>";
+  $("z5Out").innerHTML=o;
+}
+["z5a","z5b","z5n"].forEach(function(id){$(id).oninput=z5;});
+
+/* ---------- 6 geometric ---------- */
+function z6(){
+  var x=+$("z6x").value/10,N=+$("z6n").value,S=0,t=1,i;
+  for(i=0;i<N;i++){S+=t;t*=x;}
+  var a=AX(460,190,34,12,12,24,-3,3,-4,4),g=frameBox(a)+yTicks(a);
+  g+='<rect x="'+a.X(-1)+'" y="'+a.t+'" width="'+(a.X(1)-a.X(-1))+'" height="'+(a.H-a.t-a.b)+'" fill="var(--good-soft)" opacity="0.6"/>';
+  [-3,-2,-1,0,1,2,3].forEach(function(v){g+=text(a.X(v),a.H-8,v);});
+  g+=line(a.l,a.Y(0),a.W-a.r,a.Y(0),"var(--muted)",0.8);
+  var L=[],R=[];for(var v=-3;v<0.995;v+=0.02)L.push([v,Math.max(-4,Math.min(4,1/(1-v)))]);
+  for(v=1.005;v<=3;v+=0.02)R.push([v,Math.max(-4,Math.min(4,1/(1-v)))]);
+  g+=path(L,a,"var(--accent)",2)+path(R,a,"var(--accent)",2);
+  g+=text(a.X(0),a.t+12,"series works: |x| &lt; 1","middle","var(--good)");
+  var fx=Math.abs(x-1)<1e-9?null:1/(1-x);
+  if(fx!==null&&Math.abs(fx)<=4)g+=dot(a.X(x),a.Y(fx),5,"var(--accent)");
+  g+=line(a.X(x),a.t,a.X(x),a.H-a.b,"var(--warn)",1,"3 3");
+  $("z6Chart").innerHTML=g;
+  var inside=Math.abs(x)<1,o="<div>x = "+f(x,1)+": the first "+N+" terms add to "+fmt(S,inside?4:0)+"</div>";
+  o+=fx===null?"<div>x = 1: the formula divides by zero: the single spike. The series 1 + 1 + 1 + … grows forever.</div>":"<div>The formula 1 / (1 − x) = "+f(fx,4)+"</div>";
+  o+="<div>"+(inside?"Inside the fence the two agree more and more as terms are added.":"Outside the fence the series fails, but the formula still has a perfectly good value.")+"</div>";
+  $("z6Out").innerHTML=o;
+}
+$("z6x").oninput=z6;$("z6n").oninput=z6;
+
+/* ---------- 7 alternating ---------- */
+function z7(){
+  var s=+$("z7s").value/10,N=+$("z7n").value,S=0,ps=[],k;
+  for(k=1;k<=N;k++){S+=(k%2?1:-1)*Math.pow(k,-s);ps.push(S);}
+  var eta=etaR(s),lo=Math.min(eta,Math.min.apply(null,ps)),hi=Math.max(eta,Math.max.apply(null,ps)),pad=(hi-lo)*0.1||0.1;
+  var a=AX(460,190,40,12,12,26,0,41,lo-pad,hi+pad),g=frameBox(a)+yTicks(a,function(v){return f(v,2);});
+  niceTicks(0,40,5).forEach(function(v){g+=text(a.X(v),a.H-10,v);});
+  g+=line(a.l,a.Y(eta),a.W-a.r,a.Y(eta),"var(--good)",1.4,"5 4");
+  var pts=ps.map(function(v,i){return [i+1,v];});
+  g+=path(pts,a,"var(--accent)",1.2,null,0.6);pts.forEach(function(p){g+=dot(a.X(p[0]),a.Y(p[1]),3,"var(--accent)");});
+  $("z7Chart").innerHTML=g;
+  var den=1-Math.pow(2,1-s),o="<div>s = "+f(s,1)+", after "+N+" terms the alternating sum is "+f(S,4)+"; it settles at "+f(eta,4)+" (dashed)</div>";
+  if(Math.abs(s-1)<1e-9)o+="<div>At s = 1 the bottom 1 − 2⁰ is 0: ζ has its spike; the sum settles at ln 2 = "+f(Math.LN2,4)+".</div>";
+  else o+="<div>ζ("+f(s,1)+") = "+f(eta,4)+" / (1 − 2^"+f(1-s,1)+") = "+f(eta/den,4)+(s<1?" : negative, although every term of the original series is positive!":"")+"</div>";
+  $("z7Out").innerHTML=o;
+}
+$("z7s").oninput=z7;$("z7n").oninput=z7;
+
+/* ---------- 8 real line + trivial zeros ---------- */
+var z8a=AX(460,200,30,12,12,26,-10,3,-4,4),z8sq=function(v){return Math.asinh(v*30);},z8m=Math.asinh(0.5*30);
+function z8y(v){return z8a.Y(Math.max(-4,Math.min(4,z8sq(v)/z8m*1.6*(4/4))));}
+var z8curve=(function(){var L=[],R=[],s;for(s=-10;s<0.995;s+=0.05)L.push(s);for(s=1.005;s<=3;s+=0.05)R.push(s);return [L,R];})();
+function z8(){
+  var s=+$("z8s").value/10,g=frameBox(z8a);
+  g+=line(z8a.l,z8y(0),z8a.W-z8a.r,z8y(0),"var(--muted)",0.8);
+  [-10,-8,-6,-4,-2,0,1,2,3].forEach(function(v){g+=text(z8a.X(v),z8a.H-8,v);});
+  g+=line(z8a.X(1),z8a.t,z8a.X(1),z8a.H-z8a.b,"var(--bad)",1,"3 3")+text(z8a.X(1)+4,z8a.t+11,"spike at 1","start","var(--bad)");
+  z8curve.forEach(function(c){var pts=c.map(function(v){var z=zetaR(Math.round(v*1000)/1000);return [v,Math.max(-4,Math.min(4,z8sq(z)/z8m*1.6))];});g+=path(pts,z8a,"var(--accent)",2);});
+  [-2,-4,-6,-8,-10].forEach(function(v){g+=dot(z8a.X(v),z8y(0),4.5,"var(--bg)","var(--good)");});
+  var z=Math.abs(s-1)<1e-9?null:zetaR(s);
+  if(z!==null)g+=dot(z8a.X(s),z8y(z),5,"var(--warn)");
+  g+=line(z8a.X(s),z8a.t,z8a.X(s),z8a.H-z8a.b,"var(--warn)",1,"3 3");
+  g+=text(z8a.l+4,z8a.H-26,"rings: trivial zeros (vertical scale squeezed)","start");
+  $("z8Chart").innerHTML=g;
+  var o="";
+  if(z===null)o="<div>s = 1: the spike. ζ is not defined here.</div>";
+  else if(s>0)o="<div>s = "+f(s,1)+" is to the right of 0: ζ("+f(s,1)+") = "+f(z,4)+" comes from the sum with flipped signs (step 7).</div>";
+  else if(s===0)o="<div>s = 0: sin(0) = 0 meets the spike of ζ(1), and they balance: ζ(0) = −1/2.</div>";
+  else{
+    var sn=Math.sin(Math.PI*s/2);
+    o="<div>s = "+f(s,1)+": mirror point 1 − s = "+f(1-s,1)+", where ζ(1 − s) = "+f(zetaR(1-s),4)+"</div><div>sin(πs/2) = "+f(sn,4)+(Math.abs(sn)<1e-9?" : zero, so ζ("+f(s,0)+") = 0. A trivial zero.":"")+"</div><div>ζ("+f(s,1)+") = "+f(z,5)+"</div>";
+  }
+  $("z8Out").innerHTML=o;
+}
+$("z8s").oninput=z8;
+
+/* ---------- 9 zeros plane ---------- */
+var rogue=false,z9a=AX(460,210,34,14,10,24,-7,2.5,-82,82);
+function z9(){
+  var n=+$("z9n").value,a=z9a,g="";
+  g+='<rect x="'+a.X(0)+'" y="'+a.t+'" width="'+(a.X(1)-a.X(0))+'" height="'+(a.H-a.t-a.b)+'" fill="var(--accent-soft)" opacity="0.7"/>';
+  g+=frameBox(a)+line(a.l,a.Y(0),a.W-a.r,a.Y(0),"var(--muted)",0.8)+line(a.X(0),a.t,a.X(0),a.H-a.b,"var(--muted)",0.8);
+  g+=line(a.X(0.5),a.t,a.X(0.5),a.H-a.b,"var(--accent)",1.3,"5 4");
+  [-6,-4,-2,0,1,2].forEach(function(v){g+=text(a.X(v),a.H-10,v);});
+  [-80,-40,0,40,80].forEach(function(v){g+=text(a.l-4,a.Y(v)+4,v,"end");});
+  g+=text(a.X(0.5),a.t+11,"critical line","middle","var(--accent)");
+  g+=text(a.X(-3),a.t+11,"trivial zeros","middle","var(--good)");
+  [-2,-4,-6].forEach(function(v){g+=dot(a.X(v),a.Y(0),4.5,"var(--bg)","var(--good)");});
+  g+='<path d="M'+(a.X(1)-5)+' '+(a.Y(0)-5)+'l10 10m0 -10l-10 10" stroke="var(--bad)" stroke-width="2"/>'+text(a.X(1),a.Y(0)+20,"spike s = 1","middle","var(--bad)");
+  for(var k=0;k<n;k++){
+    var t=ZEROS[k];
+    if(k===0&&rogue){[0.9,0.1].forEach(function(re){g+=dot(a.X(re),a.Y(t),4.5,"var(--bad)")+dot(a.X(re),a.Y(-t),4.5,"var(--bad)");});}
+    else g+=dot(a.X(0.5),a.Y(t),3.8,"var(--accent)")+dot(a.X(0.5),a.Y(-t),3.8,"var(--accent)");
+  }
+  g+=text(a.X(-3),a.Y(-60),"Re s →","middle")+text(a.l+2,a.t+26,"↑ Im s","start");
+  $("z9Chart").innerHTML=g;
+  var o="<div>"+n+" pairs shown: heights "+f(ZEROS[0],2)+(n>1?", "+f(ZEROS[1],2):"")+(n>2?", "+f(ZEROS[2],2):"")+(n>3?" …":"")+" ("+(2*n)+" dots, every one at Re s = ½).</div>";
+  if(rogue)o="<div>Hypothetical: a zero at 0.9 + 14.13i would force a mirror partner at 0.1 + 14.13i (the functional equation) and two conjugates. The hypothesis says no such zero exists.</div>"+o;
+  $("z9Out").innerHTML=o;
+}
+$("z9n").oninput=z9;toggle("z9r",function(v){rogue=v;z9();});
+
+/* ---------- 10 wave ---------- */
+var B1=ZEROS[0];
+function waveTerm(x,a){ // 2 Re(x^rho / rho), rho = a + B1 i
+  var l=Math.log(x),m=Math.pow(x,a),xr=m*Math.cos(B1*l),xi=m*Math.sin(B1*l),d=a*a+B1*B1;
+  return 2*(xr*a+xi*B1)/d;
+}
+function z10(){
+  var a0=+$("z10a").value/100,X1=200,env=2*Math.pow(X1,a0)/Math.hypot(a0,B1),ym=env*1.15;
+  var A=AX(460,210,36,12,12,28,Math.log(2),Math.log(X1),-ym,ym),g=frameBox(A)+yTicks(A,function(v){return f(v,1);});
+  [2,5,10,20,50,100,200].forEach(function(v){g+=text(A.X(Math.log(v)),A.H-12,v);});
+  g+=line(A.l,A.Y(0),A.W-A.r,A.Y(0),"var(--muted)",0.8);
+  function W(a){var p=[];for(var i=0;i<=700;i++){var l=A.x0+(A.x1-A.x0)*i/700;p.push([l,waveTerm(Math.exp(l),a)]);}return p;}
+  function E(a){var p=[];for(var i=0;i<=40;i++){var l=A.x0+(A.x1-A.x0)*i/40;p.push([l,2*Math.exp(a*l)/Math.hypot(a,B1)]);}return p;}
+  if(a0!==0.5)g+=path(E(a0),A,"var(--warn)",1,"4 3",0.8)+path(W(a0),A,"var(--warn)",1.6);
+  g+=path(W(0.5),A,"var(--good)",1.8)+path(E(0.5),A,"var(--good)",1,"4 3",0.8);
+  $("z10Chart").innerHTML=g;
+  var hOn=2*Math.pow(X1,0.5)/Math.hypot(0.5,B1),hCh=env;
+  $("z10Out").innerHTML="<div>Frequency: the wave repeats each time ln x grows by 2π / "+f(B1,2)+" = "+f(2*Math.PI/B1,3)+" (x × "+f(Math.exp(2*Math.PI/B1),2)+").</div><div>Height at x = 200: a = ½ gives about "+f(hOn,1)+(a0===0.5?"":"; a = "+f(a0,2)+" gives about "+f(hCh,1)+" ("+f(hCh/hOn,1)+"× bigger)")+".</div><div>Dashed: the envelope 2xᵃ / |ρ|. It grows with x at the rate set by a.</div>";
+}
+$("z10a").oninput=z10;
+
+/* ---------- 11 staircase rebuild ---------- */
+var PSI=(function(){var X=40,p=new Array(X+1).fill(0),q,x,pr;for(pr=2;pr<=X;pr++){if(comp[pr])continue;for(q=pr;q<=X;q*=pr)for(x=q;x<=X;x++)p[x]+=Math.log(pr);}return p;})();
+function psiApprox(x,K){
+  var s=x-Math.log(2*Math.PI)-0.5*Math.log(1-1/(x*x)),l=Math.log(x),m=Math.sqrt(x);
+  for(var k=0;k<K;k++){var t=ZEROS[k];s-=2*(m*Math.cos(t*l)*0.5+m*Math.sin(t*l)*t)/(0.25+t*t);}
+  return s;
+}
+function z11(){
+  var K=+$("z11k").value,A=AX(460,230,34,12,12,26,2,30,0,34),g=frameBox(A)+yTicks(A);
+  niceTicks(2,30,7).forEach(function(v){g+=text(A.X(v),A.H-10,v);});
+  var tr=[],ap=[];
+  for(var x=2;x<=30;x+=0.05){tr.push([x,PSI[Math.floor(x+1e-9)]]);ap.push([x,psiApprox(x,K)]);}
+  // true staircase: add vertical risers
+  var st=[[2,PSI[2]]];for(var n=3;n<=30;n++){st.push([n,PSI[n-1]]);st.push([n,PSI[n]]);}st.push([30,PSI[30]]);
+  g+=path(st,A,"var(--muted)",2)+path(ap,A,"var(--accent)",1.8);
+  $("z11Chart").innerHTML=g;
+  var err=0,cnt=0;for(var xx=2.5;xx<30;xx+=1){if(Math.abs(xx%1-0.5)<1e-9){err+=Math.abs(psiApprox(xx,K)-PSI[Math.floor(xx)]);cnt++;}}
+  $("z11Out").innerHTML="<div>"+K+" pair"+(K===1?"":"s")+" of zeros"+(K===0?" (main term only: x − ln 2π − a tiny term)":", the highest at height "+f(ZEROS[K-1],1))+".</div><div>Average gap between rebuilt and true ψ at the middle of each flat stretch: "+f(err/cnt,2)+".</div>";
+}
+$("z11k").oninput=z11;
+
+/* ---------- 12 leash ---------- */
+var z12m=1,z12leash=true,Z12X=[300,1000,3000,10000,30000,100000];
+function z12(){
+  var X=Z12X[+$("z12x").value],pts=[],i,x,mx=0,ptsL=[],ptsM=[];
+  for(i=0;i<=400;i++){x=Math.max(2,Math.round(X*i/400));var ap=z12m?LI[x]:x/Math.log(x),v=PI[x]-ap;pts.push([x,v]);mx=Math.max(mx,Math.abs(v));}
+  var lb=function(x){return Math.sqrt(x)*Math.log(x)/(8*Math.PI);};
+  var lmax=X>=2657?lb(X):0,ym=Math.max(mx,z12leash?lmax:0)*1.15||1;
+  var A=AX(460,210,44,12,12,26,0,X,-ym,ym),g=frameBox(A)+yTicks(A,function(v){return fmt(v);});
+  niceTicks(0,X,5).forEach(function(v){g+=text(A.X(v),A.H-10,fmt(v),"middle");});
+  g+=line(A.l,A.Y(0),A.W-A.r,A.Y(0),"var(--muted)",0.8);
+  if(z12leash&&X>=2657){var up=[],dn=[];for(x=2657;x<=X;x+=Math.max(1,Math.round(X/300))){up.push([x,lb(x)]);dn.push([x,-lb(x)]);}
+    g+=path(up,A,"var(--good)",1.6,"5 4")+path(dn,A,"var(--good)",1.6,"5 4");}
+  g+=path(pts,A,"var(--accent)",1.5);
+  $("z12Chart").innerHTML=g;
+  var last=pts[pts.length-1],o="<div>At x = "+fmt(X)+": π(x) = "+fmt(PI[X])+", gap with "+(z12m?"Li(x)":"x / ln x")+" = "+(last[1]>0?"+":"")+fmt(last[1],1)+".</div>";
+  if(X>=2657)o+="<div>Leash √x·ln x / (8π) = "+f(lb(X),1)+". "+(Math.abs(last[1])<=lb(X)?"The gap is inside it.":"The gap is far outside it: x / ln x is the wrong curve for this claim.")+"</div>";
+  else o+="<div>The leash is only claimed for x ≥ 2657. Widen the range.</div>";
+  o+="<div>A zero at a = 0.9 would allow waves of order x^0.9 = "+fmt(Math.pow(X,0.9))+" here, against √x = "+fmt(Math.sqrt(X))+" (orders of size, constants left out).</div>";
+  $("z12Out").innerHTML=o;
+}
+bindGroup("z12Btns",function(m){z12m=m;z12();});toggle("z12l",function(v){z12leash=v;z12();});$("z12x").oninput=z12;
+
+/* ---------- 13 review notes ---------- */
+var FIX=[
+ ["1 · The smooth curve","The Prime Number Theorem gives π(x) ≈ x / ln x. The raw gap \"swings up and down unpredictably\". The Riemann Hypothesis bounds how well that curve fits.","The gap with x / ln x is not random: π(x) stays above it (for x ≥ 17) and the gap keeps growing, far beyond √x. The curve the hypothesis is about is Li(x), the area under 1 / ln t. Step 2 shows both.","Changes the picture: with x / ln x the √x statement is simply false."],
+ ["2 · Is the formula exact?","\"The exact prime count equals the smooth main estimate minus a correction sum\", written with ≈.","Riemann's explicit formula is exact for ψ(x) (and for his function J(x), from which π(x) follows), not for π(x) directly. It also has small extra terms, and the sum over zeros must be taken in pairs, because it does not converge absolutely.","Step 11 uses ψ(x) so the formula can be used as written."],
+ ["3 · The size of the error","If every zero has a = ½, \"every error wave grows no faster than x^½ = √x\".","Each single wave is at most √x / |ρ|, but there are infinitely many. The correct equivalent is |π(x) − Li(x)| = O(√x · ln x), and Schoenfeld's form is |π(x) − Li(x)| < √x · ln x / (8π) for x ≥ 2657.","A missing log factor; step 12 draws the exact bound."],
+ ["4 · Smooth versus complex-differentiable","\"Once two smooth complex functions agree on an open patch … they must agree everywhere.\"","Smoothness is not enough: smooth real functions can bend anywhere. The needed property is complex-differentiability (holomorphic), on a connected region.","Step 6 says complex-differentiable."],
+ ["5 · Dates and ages","Euler solved the Basel problem \"at the age of twenty-eight\" after \"nearly ninety years\".","Euler was 27 in 1734 (born April 1707). The problem was posed in 1650, so about 84 years.","Small, but easy to check."],
+ ["6 · Euler's formula","\"Euler's identity e^(iθ) = cos θ + i sin θ\".","That is Euler's formula. \"Euler's identity\" is its special case e^(iπ) + 1 = 0.","Naming only."],
+ ["7 · How many zeros were checked","\"Billions\" of zeros have been checked.","More than ten trillion (10¹³) zeros have been verified, all on the line.","Understates the evidence by about a thousand."],
+ ["8 · The spike at s = 1","The extended function leaves \"a single vertical spike where it blows up at s = 1\".","It is a simple pole: a single point where ζ(s) behaves like 1 / (s − 1) from every direction, not a spike along a line.","Step 9 marks it as a point."]
+];
+(function(){
+  var box=$("z13Btns");
+  FIX.forEach(function(it,i){var b=document.createElement("button");b.type="button";b.textContent=it[0].split(" · ")[0];b.title=it[0];b.dataset.m=i;b.setAttribute("aria-pressed",String(i===0));box.appendChild(b);});
+  function show13(i){
+    var it=FIX[i],c=$("z13Card");
+    c.innerHTML='<div><b>'+it[0]+'</b></div><div class="bad"><b>The post said</b></div><div></div><div class="good"><b>Better</b></div><div></div>';
+    var kids=c.children;kids[2].textContent=it[1];kids[4].textContent=it[2];
+    $("z13Out").textContent="Why it matters: "+it[3];
+  }
+  bindGroup("z13Btns",show13);show13(0);
+})();
+
+/* ---------- init ---------- */
+p1();p2();z3();z4();z5();z6();z7();z8();z9();z10();z11();z12();
+fromHash();
+})();
+</script>
+</body>
+</html>

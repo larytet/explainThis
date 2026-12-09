@@ -73,6 +73,8 @@ The user must understand what the system is and how it is organised before any c
 2. **Modules and services**: group by repo (name the repo and branch), then list each module, service or process with a one-line responsibility and the files or packages behind it. Say which are core and which are supporting. For each place where two repos or processes meet, name the interface (messages, endpoints, topics) and which side owns it. Add the external actors: operators, upstream and downstream systems, and the product names the team uses for them.
 3. **How they fit together**: the dependency direction between modules, and the two or three main flows end to end (for example a request, a background job, a deployment of a change), at module level, naming no functions.
 4. **State and external dependencies**: where data lives (databases, files, caches, queues) and which external systems it talks to.
+   If a store or dependency looks like a poor fit or an exotic choice for what the code does with it, say so in one line,
+   labelled Judgement, and leave the detail to its piece.
 5. **Process and deployment shape**: how many processes, how they are started, what runs where.
 6. **Unverified**: what you could not establish.
 
@@ -87,7 +89,14 @@ Do the review before writing the explanation. Work from the leaves of the piece 
 3. Move up one level. For each caller, read it and the notes on what it calls, and write what the composition does. Note where a caller assumes something the callee does not guarantee.
 4. Read the tests for the piece. Tests show intended behavior; note where code and tests disagree, and where behavior is untested.
 5. Read the git history for the piece when it affects understanding (a surprising workaround, a recent rewrite).
-6. Keep a ledger of each claim you intend to make, with its evidence.
+6. **Stack-choice pass.** For each technology the piece uses for a job (database, queue, cache, language, framework, protocol,
+   library, cloud service), note what the code actually needs from it: data shape, query patterns, transactions, scale,
+   latency, operational load. Then ask whether a better-fitting or less exotic option would do the same job for this task
+   (for example PostgreSQL instead of MongoDB when the data is relational and the code already needs transactions and
+   joins). Base the need on the code you read; base the alternative on your own judgement and say so. Keep a note only when
+   the fit is clearly different, or the same job could be done with a more common option. Skip it when the choice is the
+   standard one.
+7. Keep a ledger of each claim you intend to make, with its evidence.
 
 ## Phase 2: present the piece top-down
 
@@ -97,7 +106,10 @@ Write the explanation from the top: purpose first, then structure, then the deta
 
 1. **Purpose**: what this piece is for and where it sits in the whole subsystem.
 2. **How it works**: the main flow, then the parts, each tied to the pieces you explained earlier where relevant.
-3. **Key details and decisions**: invariants, error handling, concurrency, data shapes, anything surprising.
+3. **Key details and decisions**: invariants, error handling, concurrency, data shapes, anything surprising. When the
+   stack-choice pass found something, add a short **Stack choice** note here: what the code uses the technology for
+   (`file:line`), the alternative that would fit better or be less exotic, why, and when the current choice is still right.
+   One to three lines. Do not argue for a rewrite.
 4. **What I could not determine**: unknowns, assumptions and anything inferred rather than read.
 
 ### Evidence rules
@@ -107,6 +119,8 @@ Every statement about the code must carry a `file:line` reference (or a range). 
 - **Verified**: the cited lines directly state or implement it.
 - **Inferred**: it follows from cited lines by reasoning that you spell out in the same sentence. Say "inferred".
 - **Stated in <source>**: taken from a ticket, doc or thread, not from the code; cite the source, and note whether the code agrees.
+- **Judgement**: your own view on fit, such as a better or less exotic alternative. The need it rests on is cited from the
+  code; the alternative is not from the code, so label it "Judgement" and do not present it as a finding about the code.
 - **Unverified**: you could not confirm it from the code (intent, behavior of an external service, runtime-only behavior). Say so, or leave it out.
 
 Never describe intent, design rationale or performance as fact unless a comment, doc, commit message or test states it; cite that source when it does. Do not describe what code "should" do as what it does.

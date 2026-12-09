@@ -45,6 +45,14 @@ extend or correct the lecturer.
    each in one or two sentences, in your own words, for the reader, not quoted from the lecture. Attach it to every
    occurrence in the prose, buttons and model labels where it fits, not only the first. Keep entries to what the lecture's
    level needs; do not turn a tooltip into a lecture.
+   - **Stack-choice pass.** When a term is a technology the lecture picks for a job (a database, queue, language, framework,
+     protocol, cloud service), check whether a more fitting or less exotic option does the same job for the task at hand, and
+     add one short sentence to that tooltip. Example: for MongoDB in a plain relational workload, "PostgreSQL fits this
+     task as well, with less operational novelty." Say what makes the alternative fit (data shape, maturity, tooling, team
+     familiarity) and when the lecture's choice is still right. Prefer the common, boring option when the fit is equal.
+     Mark it as added, in the tooltip itself ("Alternative (added):"), because it is your judgement and not the lecturer's.
+     Skip terms that are not a choice (acronyms, concepts), and do not invent a rival when the lecture's pick is the
+     standard one.
 5. **Write the page** (see Page spec). Publish it per the guide's rules if the user wants a link; otherwise write the file.
 6. **Check once.** Look at the page at a wide size (about 1280x720) if a screenshot is available: each frame must fit with no
    scrolling and no clipped text. Read every frame against the ledger, and remove any asides that slipped in. Fix what you
@@ -62,7 +70,7 @@ One self-contained HTML file; inline CSS and JS; Google Fonts allowed; no other 
 - **Navigation.** Back and Next buttons, a clickable segment per frame in the progress bar (with the frame title as its
   tooltip), a counter with the frame title, ArrowLeft/ArrowRight/PageUp/PageDown/Home/End keys, and `#step-N` in the URL hash
   so a frame can be linked. Do not capture keys while focus is in a slider or select.
-- **Tooltips.** One shared tooltip element, filled from a glossary object keyed by term. Terms are `<span class="t"
+- **Tooltips.** One shared tooltip element, filled from a glossary object keyed by term. A technology term may carry an "Alternative (added)" line from the stack-choice pass, kept to one sentence. Terms are `<span class="t"
   data-k="key">` with a dotted underline, `tabindex="0"`, an `aria-label` carrying the definition, and shown on hover, focus
   and tap. Clamp the tooltip inside the viewport; hide it on Escape, scroll and frame change.
 - **Models.** Each has a title ("Model: ..."), controls with `aria-pressed` on toggles, the drawing, and a readout line.
@@ -75,7 +83,7 @@ One self-contained HTML file; inline CSS and JS; Google Fonts allowed; no other 
 
 ## Do not
 
-- Do not add facts from your own knowledge to make a frame fuller. If the lecture is thin on a point, the frame is thin.
+- Do not add facts from your own knowledge to make a frame fuller. The only exception is the labelled stack-choice line in a tooltip. If the lecture is thin on a point, the frame is thin.
 - Do not summarise the whole lecture into a wall of text, or split one idea over several frames to look thorough.
 - Do not use a chart library or framework for a model that a few DOM nodes can draw.
 - Do not claim the models were run against real hardware or code. They illustrate the lecturer's description.

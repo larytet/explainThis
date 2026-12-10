@@ -66,6 +66,8 @@ h1{font-size:26px;margin:18px 0 4px}h2{font-size:20px;margin:0 0 2px}
 .sub{color:var(--mut);margin:0 0 12px}
 .src{font-size:12.5px;color:var(--mut);margin-bottom:10px}
 .src a{color:var(--acc)}
+.cm{color:var(--ok)}.cs{color:var(--acc2)}.co{color:var(--warn)}
+#pk3 td,#pk3 th{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px;color:var(--mut);margin-left:6px;vertical-align:middle}
 .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:8px 0}
 label{font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
@@ -101,7 +103,7 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
 <main>
 <section id="intro" data-title="Start here" data-group="How an LLM works">
   <h1 style="margin-top:0">How an LLM works — and the frameworks people build agents with</h1>
-  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then ten tiny, deterministic toys: next-token sampling, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training, features and embeddings. They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
+  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then twelve tiny, deterministic toys: next-token sampling, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training, features, embeddings, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
   <div class="two">
     <div class="pick"><b>Move along</b><br>Use <b>Next →</b> / <b>← Previous</b> at the bottom, the arrow keys, or the slide menu at the top.</div>
     <div class="pick"><b>Get help on anything</b><br>Hover (or tab to) any slider, button, list or diagram box to see what it does and how.</div>
@@ -259,6 +261,60 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
   <p>Embeddings place similar things near each other. Below, 48 words with hand-placed 2D positions. Hover to see nearest neighbours (cosine on the 2D vectors); search to highlight; click a point to pin it.</p>
   <div class="row"><input id="aQ" placeholder="search word…" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"><span id="aInfo" class="note" style="margin:0"></span></div>
   <canvas id="acv" width="900" height="460" style="width:100%"></canvas>
+</section>
+
+
+<section id="pk1" data-title="9a · Same geometry">
+  <h2>9a · Different models, same geometry <span class="tag">Platonic Representation Hypothesis</span></h2>
+  <p>Train two models on the same world and they tend to place concepts in similar neighbourhoods, even though each model uses its own coordinate axes. Below, <b>Model A</b> and <b>Model B</b> embed the same ten words. B is A <em>turned and shrunk</em>, plus some disagreement. Nothing is aligned yet, but the <b>relations</b> (man → king, woman → queen, France → Paris, Germany → Berlin) still point the same way inside each model.</p>
+  <div class="row"><label data-tip="How much Model B's placement of each word differs from Model A's, beyond the turn and shrink. 0 = a perfect copy; 40 = a very different model.">disagreement <input id="p1n" type="range" min="0" max="40" value="10"><b id="p1nv"></b></label>
+    <label data-tip="Draw an arrow for each relation: man to king, woman to queen, each country to its capital."><input id="p1a" type="checkbox" checked> relation arrows</label></div>
+  <canvas id="p1cv" width="900" height="340" style="width:100%" data-tip="Left: Model A. Right: Model B, which uses a rotated, smaller coordinate system. Green = people, blue = countries, orange = capitals and royals."></canvas>
+  <div class="note" id="p1info"></div>
+  <div class="note">A hand-made 2D toy. Real models have 1,536–5,120 dimensions and nobody placed their points by hand. The 3D picture of an orthogonal rotation (dog, cat and fish stay 90° apart) is the same idea: a rotation changes where the axes point, not the angles between things.</div>
+</section>
+
+<section id="pk2" data-title="9b · Align and swap the key">
+  <h2>9b · Line them up with a rotation and one scale <span class="tag">Hazy Research · "Plato's Key"</span></h2>
+  <p>To map A into B you need a <b>rotation</b> and a single <b>scale</b>. Turn the dial yourself, or press <b>Fit</b> to get the best rotation in one closed-form step (orthogonal Procrustes). Hollow rings are A's words after the map; filled dots are B's. The star is the <b>key</b> that gets injected in the swap below.</p>
+  <div class="row">
+    <label data-tip="Rotation angle applied to Model A's coordinates before comparing them with Model B's.">rotate <input id="p2th" type="range" min="-180" max="180" value="0"><b id="p2thv"></b></label>
+    <label data-tip="One uniform scale for every direction. The fit uses the ratio of the two clouds' sizes.">scale <input id="p2s" type="range" min="20" max="200" value="100"><b id="p2sv"></b></label>
+    <button class="pri" id="p2fit" data-tip="Compute the best rotation and scale for the words currently used to fit. In 2D this is two lines of trigonometry; in thousands of dimensions it is one SVD.">Fit</button>
+    <button id="p2rs" data-tip="Back to no rotation and scale 1.">Reset</button>
+    <label data-tip="Fit using only man, woman, king, queen, France and Paris. Germany, Berlin, Italy and Rome are held out and only used to test the map, as the paper does by splitting facts by subject."><input id="p2h" type="checkbox"> hold out 4 words (*)</label>
+  </div>
+  <canvas id="p2cv" width="900" height="400" style="width:100%" data-tip="Filled dots: Model B. Rings: Model A after your rotation and scale. A thin line joins each word to its counterpart; short lines mean a good match."></canvas>
+  <div class="note" id="p2info"></div>
+  <h3 style="margin:14px 0 4px">Swap the key</h3>
+  <p style="margin:0 0 6px">Donor A reads <code>The capital of France is</code>. Recipient B reads <code>The capital of Germany is</code>. We overwrite B's key for "Germany" and let B finish. B answers with the capital whose country key is nearest.</p>
+  <div class="row"><label data-tip="What B sees in place of its own key for Germany. 'Aligned' uses the rotation and scale currently set above, so try it before and after pressing Fit.">inject <select id="p2m"><option value="0">nothing (B's own key)</option><option value="1">A's raw key, no alignment</option><option value="2" selected>A's key through the map above</option></select></label></div>
+  <div class="note" id="p2swap" style="border-left-color:var(--acc)"></div>
+  <div class="note">In the real method the vector is the donor's hidden state at the last subject token ("France"), taken at a layer chosen for transfer accuracy, which the post reports peaks at 22–38% of the model's depth. Only the fit is closed-form; no weights change.</div>
+</section>
+
+<section id="pk3" data-title="9c · Results and open questions">
+  <h2>9c · What it shows, and what it doesn't <span class="tag">numbers from the Hazy Research post</span></h2>
+  <p>All figures below are from the post <i>Plato's Key</i> (Cheng, Liu, Yau, Ré; Hazy Research, 2026-11-25), checked on 2026-12-10. I found a blog post and no arXiv paper. They cover <b>12 base LLMs from 8 families (1.5B–27B)</b>, <b>20 model pairs</b>, <b>8,800 facts over 16 relations</b>, and a fit on <b>fewer than 5,000 facts</b> both models already recall.</p>
+  <div class="two">
+    <div><b>Does the swapped fact come out? (median over 20 pairs)</b><div class="bars" id="p3b1"></div>
+      <div class="note">Score = % of swaps where the recipient says the donor's answer. Rotation keeps a median 73% of the self-swap score (range 60–93%).</div></div>
+    <div><b>Can it unlock a "dark memory"?</b><div class="bars" id="p3b2"></div>
+      <div class="note">Dark memory: a fact the donor recalls and the recipient does not, but the recipient does get right with 3 in-context examples, a paraphrase, or a ranked list. 1,463 of 2,600 misses (56%) qualified; the rotated key recovered 267.</div></div>
+  </div>
+  <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px">
+    <tr><th style="text-align:left;width:46%">Claim</th><th style="text-align:left">Status</th></tr>
+    <tr><td>One rotation and one scale carry a fact between models</td><td class="cm">Measured: 41% vs 55% self-swap, best control ≤ 2.2%</td></tr>
+    <tr><td>A trained neural translator does better</td><td class="cm">Measured: ridge, whitened rotation and a trained MLP beat the rotation significantly in only 7% of comparisons</td></tr>
+    <tr><td>Maps chain: A→B→C ≈ A→C</td><td class="cm">Measured: median 99% <em>of direct A→C accuracy</em> (a ratio, not 99% correct); 40 of 47 chains kept ≥ 95%</td></tr>
+    <tr><td>The map works the same across different families</td><td class="cm">Measured across 8 families; the article's "shared lineage barely mattered" is its paraphrase</td></tr>
+    <tr><td>Stronger models can unclog weaker ones</td><td class="cm">Measured, narrowly: 18% of selected dark memories vs ≤ 1.1% for any control. Not a general hallucination fix</td></tr>
+    <tr><td>Agents could talk in vectors instead of text</td><td class="cs">A direction the authors name; not tested</td></tr>
+    <tr><td>One safety detector could cover many models</td><td class="cs">Speculation in the article; not in the post's results</td></tr>
+    <tr><td>Pretraining every model from scratch is redundant</td><td class="cs">Opinion in the article; the post only moves facts between finished models</td></tr>
+    <tr><td>Multi-hop reasoning, post-trained models, &gt; 27B, other modalities, ethics or humour</td><td class="co">Open (the post lists the first four as open)</td></tr>
+  </table>
+  <div class="note">Caveats: it needs both models' activations; the swap is a temporary change during one run, not training; only facts both models recall were used to fit; choosing layers by mutual-nearest-neighbour similarity instead of transfer accuracy gave a median 4.5%, about a tenth.</div>
 </section>
 
 </main>
@@ -484,7 +540,63 @@ $('#acv').onmousemove=e=>{const i=atlasIdx(e);if(i!==aHover){aHover=i;drawAtlas(
 $('#acv').onclick=e=>{const i=atlasIdx(e);aPin=(i===aPin)?-1:i;drawAtlas()};
 $('#aQ').oninput=e=>{aQuery=e.target.value;drawAtlas()};
 
-function drawAll(){drawAttn();drawPG();drawAtlas()}
+/* 9 Plato's Key */
+const PW=[['man',-1.2,-.8,'p'],['woman',-.2,-.8,'p'],['king',-1.2,.6,'p'],['queen',-.2,.6,'p'],['France',1.0,-.8,'c'],['Paris',1.0,.6,'k'],['Germany',1.9,-.5,'c'],['Berlin',1.9,.9,'k'],['Italy',2.8,-.9,'c'],['Rome',2.8,.5,'k']];
+const PREL=[['man','king'],['woman','queen'],['France','Paris'],['Germany','Berlin'],['Italy','Rome']],PTRAIN=['man','woman','king','queen','France','Paris'];
+const PCOL={p:'#2f9e44',c:'#3b5bdb',k:'#e8590c'},TH0=-2.0,S0=.6,POFF=[.35,-.2];
+let PA,PN,PB;
+{const r=rng(5);PA=PW.map(([w,x,y,k])=>({w,k,x:x+(r()-.5)*.24,y:y+(r()-.5)*.24}));
+ const mx=PA.reduce((a,p)=>a+p.x,0)/PA.length,my=PA.reduce((a,p)=>a+p.y,0)/PA.length;PA.forEach(p=>{p.x-=mx;p.y-=my});PN=PW.map(()=>[(r()-.5)*2,(r()-.5)*2])}
+function makeB(n){const c=Math.cos(TH0),s=Math.sin(TH0);return PA.map((p,i)=>{const x=p.x+PN[i][0]*n,y=p.y+PN[i][1]*n;return{w:p.w,k:p.k,x:S0*(c*x-s*y)+POFF[0],y:S0*(s*x+c*y)+POFF[1]}})}
+PB=makeB(.1);
+const pw=(a,w)=>a.find(p=>p.w===w);
+const mean=(a,f)=>a.reduce((t,p)=>t+f(p),0)/a.length;
+let PT=0,PS=1,PMU={ax:0,ay:0,bx:mean(PB,p=>p.x),by:mean(PB,p=>p.y)};
+function mapA(p){const c=Math.cos(PT),s=Math.sin(PT),x=p.x-PMU.ax,y=p.y-PMU.ay;return{x:PMU.bx+PS*(c*x-s*y),y:PMU.by+PS*(s*x+c*y)}}
+function trainSet(){return $('#p2h').checked?PTRAIN:PW.map(r=>r[0])}
+function pFit(){const ws=trainSet(),A=ws.map(w=>pw(PA,w)),B=ws.map(w=>pw(PB,w));
+  const ax=mean(A,p=>p.x),ay=mean(A,p=>p.y),bx=mean(B,p=>p.x),by=mean(B,p=>p.y);let dot=0,cr=0,na=0,nb=0;
+  A.forEach((a,i)=>{const x=a.x-ax,y=a.y-ay,u=B[i].x-bx,v=B[i].y-by;dot+=x*u+y*v;cr+=x*v-y*u;na+=x*x+y*y;nb+=u*u+v*v});
+  PT=Math.atan2(cr,dot);PS=Math.sqrt(nb/na);PMU={ax,ay,bx,by};syncP2();drawPK()}
+function pReset(){PT=0;PS=1;PMU={ax:0,ay:0,bx:mean(PB,p=>p.x),by:mean(PB,p=>p.y)};syncP2();drawPK()}
+function syncP2(){let d=PT*180/Math.PI;d=Math.max(-180,Math.min(180,Math.round(d)));$('#p2th').value=d;$('#p2s').value=Math.round(Math.max(.2,Math.min(2,PS))*100)}
+function pAng(a,b,c,d){const u=[b.x-a.x,b.y-a.y],v=[d.x-c.x,d.y-c.y];return Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)))))*180/Math.PI}
+function pCorr(){const d=P=>{const o=[];for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)o.push(Math.hypot(P[i].x-P[j].x,P[i].y-P[j].y));return o},a=d(PA),b=d(PB),ma=a.reduce((x,y)=>x+y)/a.length,mb=b.reduce((x,y)=>x+y)/b.length;
+  let n=0,da=0,db=0;a.forEach((x,i)=>{n+=(x-ma)*(b[i]-mb);da+=(x-ma)**2;db+=(b[i]-mb)**2});return n/Math.sqrt(da*db)}
+function drawPts(c,pts,cx,cy,sc,o={}){c.font='13px system-ui';
+  if(o.arrows)PREL.forEach(([a,b])=>{const p=pw(pts,a),q=pw(pts,b);c.strokeStyle=PCOL[p.k]+'88';c.lineWidth=2;c.beginPath();c.moveTo(cx+p.x*sc,cy-p.y*sc);c.lineTo(cx+q.x*sc,cy-q.y*sc);c.stroke()});c.lineWidth=1;
+  pts.forEach(p=>{const x=cx+p.x*sc,y=cy-p.y*sc;c.fillStyle=PCOL[p.k];c.beginPath();c.arc(x,y,5,0,7);c.fill();c.fillStyle=cssv('--ink');c.fillText(p.w+(o.star&&o.star(p.w)?'*':''),x+8,y+4)})}
+function drawPK(){
+  {const n=+$('#p1n').value/100;$('#p1nv').textContent=n.toFixed(2);PB=makeB(n);
+   const cv=$('#p1cv'),c=cv.getContext('2d'),sc=70;c.clearRect(0,0,900,340);c.font='14px system-ui';c.fillStyle=cssv('--mut');c.fillText('Model A (donor)',12,22);c.fillText('Model B (recipient): rotated, smaller, a bit different',462,22);
+   c.strokeStyle=cssv('--line');c.beginPath();c.moveTo(450,10);c.lineTo(450,330);c.stroke();
+   const ar=$('#p1a').checked;drawPts(c,PA,225,175,sc,{arrows:ar});drawPts(c,PB,675,175,sc,{arrows:ar});
+   const dA=pAng(pw(PA,'man'),pw(PA,'king'),pw(PA,'woman'),pw(PA,'queen')),dB=pAng(pw(PB,'man'),pw(PB,'king'),pw(PB,'woman'),pw(PB,'queen'));
+   $('#p1info').innerHTML=`Nothing aligned yet. Pairwise distances in A and B correlate at <b>${pCorr().toFixed(2)}</b> (1 = same shape). The arrows man→king and woman→queen are parallel to within <b>${dA.toFixed(1)}°</b> in A and <b>${dB.toFixed(1)}°</b> in B: the relation is a direction, and it survives in both spaces.`}
+  {const th=+$('#p2th').value,sv=+$('#p2s').value;if(Math.abs(th-Math.round(PT*180/Math.PI))>0){PT=th*Math.PI/180}if(Math.abs(sv-Math.round(PS*100))>0){PS=sv/100}
+   $('#p2thv').textContent=th+'°';$('#p2sv').textContent=(sv/100).toFixed(2);
+   const cv=$('#p2cv'),c=cv.getContext('2d'),sc=95,cx=450,cy=200,ho=$('#p2h').checked,held=w=>ho&&!PTRAIN.includes(w);c.clearRect(0,0,900,400);
+   const M=PA.map(p=>({...mapA(p),w:p.w,k:p.k}));
+   PA.forEach((p,i)=>{const q=pw(PB,p.w),m=M[i];c.strokeStyle=cssv('--mut');c.globalAlpha=.6;c.beginPath();c.moveTo(cx+q.x*sc,cy-q.y*sc);c.lineTo(cx+m.x*sc,cy-m.y*sc);c.stroke();c.globalAlpha=1});
+   drawPts(c,PB,cx,cy,sc,{star:held});
+   M.forEach(m=>{c.strokeStyle=PCOL[m.k];c.lineWidth=2;c.beginPath();c.arc(cx+m.x*sc,cy-m.y*sc,9,0,7);c.stroke()});c.lineWidth=1;
+   const rad=Math.sqrt(mean(PB,p=>(p.x-PMU.bx)**2+(p.y-PMU.by)**2)),err=ws=>Math.sqrt(mean(ws,w=>{const m=M.find(q=>q.w===w),b=pw(PB,w);return (m.x-b.x)**2+(m.y-b.y)**2}))/rad;
+   const tr=trainSet(),ho2=PW.map(r=>r[0]).filter(w=>!tr.includes(w));
+   const a0=pAng(pw(PA,'man'),pw(PA,'king'),pw(PA,'woman'),pw(PA,'queen')),a1=pAng(pw(M,'man'),pw(M,'king'),pw(M,'woman'),pw(M,'queen'));
+   // key
+   const keyTrue=pw(PB,'Germany'),mode=+$('#p2m').value,F=pw(PA,'France'),key=mode===0?keyTrue:mode===1?{x:F.x,y:F.y}:mapA(F);
+   c.fillStyle='#f08c00';c.font='20px system-ui';c.fillText('★',cx+key.x*sc-8,cy-key.y*sc+7);
+   const cands=['France','Germany','Italy'].map(w=>({w,d:Math.hypot(pw(PB,w).x-key.x,pw(PB,w).y-key.y)})).sort((a,b)=>a.d-b.d),cap={France:'Paris',Germany:'Berlin',Italy:'Rome'};
+   $('#p2info').innerHTML=`Error as % of B's spread — fit words: <b>${(err(tr)*100).toFixed(0)}%</b>${ho2.length?` · held-out words (*): <b>${(err(ho2)*100).toFixed(0)}%</b>`:' (all words used to fit)'}. The man→king and woman→queen arrows are ${a0.toFixed(1)}° apart before the map and <b>${a1.toFixed(1)}°</b> after it: a rotation and one scale never change angles.`;
+   const ok=cands[0].w==='France';
+   $('#p2swap').innerHTML=`B's key now sits closest to <b>${cands[0].w}</b> (distance ${cands[0].d.toFixed(2)}; next ${cands[1].w} ${cands[1].d.toFixed(2)}), so B answers <b>${cap[cands[0].w]}</b>. ${mode===0?'No swap: B answers its own question.':ok?'The donor\'s fact arrived: Paris, although the prompt asked about Germany.':'The injected vector means nothing in B\'s coordinates, so the answer is not the donor\'s.'}`}
+  {const f=r=>r.t;bar($('#p3b1'),[{l:'Self-swap',v:.55,c:cssv('--ok'),t:'55%'},{l:'Rotation',v:.41,c:cssv('--acc'),t:'41%'},{l:'Best control',v:.022,c:cssv('--mut'),t:'≤ 2.2%'}],f);
+   bar($('#p3b2'),[{l:'Rotated key',v:.18,c:cssv('--acc'),t:'18%'},{l:'Best control',v:.011,c:cssv('--mut'),t:'≤ 1.1%'}],f)}}
+['p1n','p1a','p2th','p2s','p2m'].forEach(i=>$('#'+i).addEventListener('input',()=>{if(i==='p2th'||i==='p2s'){PT=+$('#p2th').value*Math.PI/180;PS=+$('#p2s').value/100}drawPK()}));
+$('#p2fit').onclick=pFit;$('#p2rs').onclick=pReset;$('#p2h').onchange=pFit;
+drawPK();
+
+function drawAll(){drawAttn();drawPG();drawAtlas();drawPK()}
 drawAtlas();
 
 /* ================= Part 2: agent frameworks ================= */
@@ -1055,6 +1167,12 @@ const GLOSS=[
 [/\bsparse autoencoder\b/i,'Sparse autoencoder (SAE)','A small network trained to rewrite a model\'s activations as a few active features out of many thousands, making them easier to interpret.',''],
 [/\bsteer(ing)?\b/i,'Steering','Adding a feature\'s direction to the model\'s activations while it runs, to push its output towards that concept.','new activation = activation + strength × feature direction\nh = [0.2, 0.5], weather direction d = [1, 0], strength 4 → h + 4·d = [4.2, 0.5]',['features']],
 [/\binterpretability\b/i,'Interpretability','Research into what is happening inside a model: which internal parts represent which concepts.',''],
+[/\bProcrustes\b/,'Orthogonal Procrustes','Find the rotation (possibly with a flip) that lays one cloud of points as closely as possible on another. It has a closed-form answer through a singular value decomposition, so no training loop is needed.','2D: with points a_i and b_i centred, angle = atan2(Σ a×b, Σ a·b). Real models: one SVD of a d × d matrix.'],
+[/\borthogonal\b/i,'Orthogonal map','A map that keeps lengths and angles: rotations and reflections. Two vectors at 90° are still at 90° after it.','rotate (1, 0) and (0, 1) by 40°: they are still 90° apart and still length 1.'],
+[/\bSVD\b/,'Singular value decomposition (SVD)','A way of splitting a matrix into a rotation, a stretch and another rotation. Procrustes alignment reads the best rotation straight from it.',''],
+[/\bactivation patching\b/i,'Activation patching','Overwriting a model\'s internal vector at one place during a run to see how the answer changes.','replace the recipient\'s state at "Germany" with the donor\'s state at "France"; the recipient says Paris.'],
+[/\bdark memor(y|ies)\b/i,'Dark memory','A fact the model has stored but fails to retrieve under the current wording. The same model gets it right if you add examples, rephrase, or offer choices.','asked who directed Interstellar, the model names the wrong person; given a multiple-choice list it picks Christopher Nolan.'],
+[/\bPlatonic Representation Hypothesis\b/i,'Platonic Representation Hypothesis','The claim that as models get more capable, their internal representations converge on a shared structure of the world.',''],
 [/\bembeddings?\b/i,'Embedding','A list of numbers (a vector) representing a token, word or document, placed so similar meanings are close together.','2D toy: cat = [−0.6, 0.5], dog = [−0.5, 0.4], tax = [0.6, −0.4]\ncat ↔ dog distance = √(0.1² + 0.1²) = 0.14; cat ↔ tax = √(1.2² + 0.9²) = 1.5 → cat is much closer to dog.'],
 [/\bcosine\b/i,'Cosine similarity','Similarity of two vectors by the angle between them: 1 = same direction, 0 = unrelated, −1 = opposite.','cos = (a · b) / (|a| · |b|)\na = [1, 2], b = [2, 3]: a · b = 1·2 + 2·3 = 8\n|a| = √5 = 2.236, |b| = √13 = 3.606\ncos = 8 / (2.236 × 3.606) = 8 / 8.062 = 0.992 (almost the same direction)\n[1, 0] vs [0, 1] → 0 (unrelated)'],
 [/\bnearest neighbou?rs?\b/i,'Nearest neighbours','The points closest to a given point; in embedding space, the most similar items.','distance from (0, 0) to (3, 4) = √(3² + 4²) = √25 = 5. Sort every point by distance, keep the 5 smallest.'],
@@ -1183,7 +1301,7 @@ function go(i){i=Math.max(0,Math.min(slides.length-1,i));if(i===cur)return;
   $('#count').textContent=`${i+1} / ${slides.length}`;$('#prog i').style.width=((i+1)/slides.length*100)+'%';
   $('#prev').disabled=i===0;$('#next').disabled=i===slides.length-1;$('#jump').value=id;
   if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);window.scrollTo(0,0);hideTip();
-  if(id==='atlas')drawAtlas();if(id==='playground')drawPG()}
+  if(id==='atlas')drawAtlas();if(id.startsWith('pk'))drawPK();if(id==='playground')drawPG()}
 const byId=h=>slides.findIndex(s=>'#'+s.id===h);
 $('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);
 $('#jump').onchange=e=>go(byId('#'+e.target.value));

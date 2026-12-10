@@ -103,7 +103,7 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
 <main>
 <section id="intro" data-title="Start here" data-group="How an LLM works">
   <h1 style="margin-top:0">How an LLM works — and the frameworks people build agents with</h1>
-  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then twelve tiny, deterministic toys: next-token sampling, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training, features, embeddings, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
+  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then twelve tiny, deterministic toys: next-token sampling, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training, features, embeddings, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models, then one on carrying structure intact round a loop). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
   <div class="two">
     <div class="pick"><b>Move along</b><br>Use <b>Next →</b> / <b>← Previous</b> at the bottom, the arrow keys, or the slide menu at the top.</div>
     <div class="pick"><b>Get help on anything</b><br>Hover (or tab to) any slider, button, list or diagram box to see what it does and how.</div>
@@ -315,6 +315,37 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
     <tr><td>Multi-hop reasoning, post-trained models, &gt; 27B, other modalities, ethics or humour</td><td class="co">Open (the post lists the first four as open)</td></tr>
   </table>
   <div class="note">Caveats: it needs both models' activations; the swap is a temporary change during one run, not training; only facts both models recall were used to fit; choosing layers by mutual-nearest-neighbour similarity instead of transfer accuracy gave a median 4.5%, about a tenth.</div>
+</section>
+
+<section id="pk4" data-title="9d · Transport vs. transform">
+  <h2>9d · Transport, not just transform <span class="tag">opinion piece · Medium, AI Advances</span></h2>
+  <p>An article by Jose Crespo argues that models should carry <b>what must not change</b> (an <b>invariant</b>) through every step, using ideas from geometry. This slide keeps only the parts you can run. The article's claims about specific companies are not tested here.</p>
+  <h3 style="margin:10px 0 4px">1 · Carry an arrow round a loop</h3>
+  <p style="margin:0 0 6px">The yellow arrow starts at A on the equator, is carried to the north pole N, down to B, and back along the equator to A. At every step it is only <b>parallel-transported</b>: never turned on purpose. Widen the loop and see how far it comes back rotated.</p>
+  <div class="row">
+    <label data-tip="Longitude gap between A and B. 90° is the octant in the article's animation: the arrow returns turned by 90°.">loop width <input id="p4w" type="range" min="0" max="180" value="90"><b id="p4wv"></b></label>
+    <label data-tip="Show the arrow at several points along the path, not just the start and the end."><input id="p4s" type="checkbox" checked> arrow along the path</label>
+  </div>
+  <canvas id="p4cv" width="900" height="360" style="width:100%" data-tip="A sphere seen from outside. Grey arrow: the starting direction at A. Orange arrows: the transported arrow along A to N to B to A. Yellow arrow: what comes back at A. The angle between grey and yellow is the holonomy."></canvas>
+  <div class="note" id="p4info"></div>
+  <h3 style="margin:14px 0 4px">2 · Check the invariant after every hop</h3>
+  <p style="margin:0 0 6px">A rental contract: <i>tenant pays repairs, except the garden (landlord pays), except in winter (tenant pays again)</i>. The invariant is <b>who pays in each of four cases</b>. Pick a hop that loses the nesting (the winter clause stops being inside the garden clause) and watch where the answers change.</p>
+  <div class="row">
+    <label data-tip="Which translation step loses the nesting. From that hop on, the three clauses are a flat list read top to bottom, first match wins. 'None' is a lossless round trip.">sloppy hop <select id="p4h"><option value="-1">none</option><option value="0">EN → DE</option><option value="1">DE → FR</option><option value="2">FR → EN</option></select></label>
+  </div>
+  <div id="p4tab" data-tip="Rows are the four cases, columns are the contract after each hop. Green: same payer as the original. Red: the payer changed, so the invariant broke at or before that hop."></div>
+  <div class="note" id="p4chk"></div>
+  <div class="note">Note: a different answer is not always a bug. German and French law may rightly give different payers. The hard part, left open here, is separating legitimate change from lost structure. The toy has only the bug.</div>
+  <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px">
+    <tr><th style="text-align:left;width:46%">Claim</th><th style="text-align:left">Status</th></tr>
+    <tr><td>Parallel transport round a loop can return a vector rotated (holonomy), and on a sphere the angle equals the enclosed area</td><td class="cm">Textbook geometry; the toy computes it</td></tr>
+    <tr><td>A chain of steps is right if each step is checked against the invariant</td><td class="cm">True for the toy; 9c's chaining result (A→B→C ≈ A→C) is a measured case</td></tr>
+    <tr><td>LLMs often change an answer when only the form of the question changes</td><td class="cm">Reported by several robustness benchmarks; the article cites one at ICML 2026, which I have not checked</td></tr>
+    <tr><td>Models learn curved structure by themselves</td><td class="cs">Some interpretability papers report curved or manifold-like features; the article's "confession" reading is its own</td></tr>
+    <tr><td>Building these structures into the architecture beats training for them</td><td class="co">Open. No tested system is shown</td></tr>
+    <tr><td>Today's architectures are "the wrong math" and the valuations rest on it</td><td class="cs">Opinion; no evidence in the article</td></tr>
+  </table>
+  <div class="note">Source: Jose Crespo, "Anthropic's Biggest Mistake: Even Its Best AI Is Built on the Wrong Math", Medium (AI Advances), dated 2026-12-01 on the page, read 2026-12-10. Both toys are mine, not from the article.</div>
 </section>
 
 </main>
@@ -596,7 +627,55 @@ function drawPK(){
 $('#p2fit').onclick=pFit;$('#p2rs').onclick=pReset;$('#p2h').onchange=pFit;
 drawPK();
 
-function drawAll(){drawAttn();drawPG();drawAtlas();drawPK()}
+
+/* ===== 9d: holonomy on a sphere + invariant check ===== */
+const v3={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sc:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+ cr:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]};
+function rotAx(v,k,t){const c=Math.cos(t),s=Math.sin(t);return v3.add(v3.add(v3.sc(v,c),v3.sc(v3.cr(k,v),s)),v3.sc(k,v3.dot(k,v)*(1-c)))}
+function arcPts(p,q,n){const a=Math.acos(Math.max(-1,Math.min(1,v3.dot(p,q)))),ax=v3.cr(p,q),L=Math.hypot(...ax);
+  if(L<1e-9)return Array.from({length:n+1},()=>({p,t:0,k:[0,0,1]}));const k=v3.sc(ax,1/L);return Array.from({length:n+1},(_,i)=>({p:rotAx(p,k,a*i/n),t:a*i/n,k}))}
+function drawPT(){
+  const W=+$('#p4w').value*Math.PI/180;$('#p4wv').textContent=Math.round(W*180/Math.PI)+'°';
+  const A=[1,0,0],N=[0,0,1],B=[Math.cos(W),Math.sin(W),0],v0=[0,0,1];
+  // v0 at A points north; tangent at A. Carry along A->N, N->B, B->A.
+  const legs=[[A,N],[N,B],[B,A]],path=[];let v=v0;
+  legs.forEach(([p,q],li)=>{const pts=arcPts(p,q,12),k=pts[1].k,fin=pts[pts.length-1];
+    if(Math.hypot(...v3.cr(p,q))<1e-9)return;
+    pts.forEach(o=>path.push({p:o.p,v:rotAx(v,k,o.t),leg:li}));v=rotAx(v,k,fin.t)});
+  const vf=v,e1=v0,e2=v3.cr(A,v0),ang=Math.atan2(v3.dot(vf,e2),v3.dot(vf,e1));
+  const az=W/2+.35,el=.55,d=[Math.cos(el)*Math.cos(az),Math.cos(el)*Math.sin(az),Math.sin(el)],rt=[-Math.sin(az),Math.cos(az),0],up=[-Math.sin(el)*Math.cos(az),-Math.sin(el)*Math.sin(az),Math.cos(el)];
+  const R=150,cx=450,cy=185,P=q=>[cx+R*v3.dot(q,rt),cy-R*v3.dot(q,up)],vis=q=>v3.dot(q,d)>-.02;
+  const cv=$('#p4cv'),c=cv.getContext('2d');c.clearRect(0,0,900,360);
+  c.strokeStyle=cssv('--line');c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,R,0,7);c.stroke();
+  // graticule: equator and meridians at A, B
+  c.strokeStyle=cssv('--line');c.lineWidth=1;[[0,0,1],[0,1,0]].forEach(()=>{});
+  const poly=(pts,col,w,dash)=>{c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash||[]);let on=false;c.beginPath();pts.forEach(q=>{const r=P(q);if(vis(q)){on?c.lineTo(r[0],r[1]):c.moveTo(r[0],r[1]);on=true}else on=false});c.stroke();c.setLineDash([])};
+  const eq=Array.from({length:121},(_,i)=>[Math.cos(i*Math.PI/60),Math.sin(i*Math.PI/60),0]);poly(eq,cssv('--line'),1);
+  const tri=path.map(o=>o.p);c.fillStyle=cssv('--acc')+'22';c.beginPath();let st=false;path.forEach(o=>{const r=P(o.p);st?c.lineTo(r[0],r[1]):c.moveTo(r[0],r[1]);st=true});c.fill();
+  poly(tri,cssv('--acc'),2.5);
+  const arrow=(q,w,col,wid,len)=>{const a=P(q),b=P(v3.add(q,v3.sc(w,len)));c.strokeStyle=col;c.fillStyle=col;c.lineWidth=wid;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();
+    const th=Math.atan2(b[1]-a[1],b[0]-a[0]);c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0]-9*Math.cos(th-.4),b[1]-9*Math.sin(th-.4));c.lineTo(b[0]-9*Math.cos(th+.4),b[1]-9*Math.sin(th+.4));c.fill()};
+  if($('#p4s').checked)path.forEach((o,i)=>{if(i%4===0&&i<path.length-1&&vis(o.p))arrow(o.p,o.v,'#f08c00aa',1.5,.32)});
+  arrow(A,v0,cssv('--mut'),3,.5);arrow(A,vf,'#ffc107',3,.5);
+  c.font='14px system-ui';[['A',A],['N',N],['B',B]].forEach(([t,q])=>{if(vis(q)){const r=P(q);c.fillStyle=cssv('--ink');c.beginPath();c.arc(r[0],r[1],4,0,7);c.fill();c.fillText(t,r[0]+8,r[1]-8)}});
+  const deg=ang*180/Math.PI;
+  $('#p4info').innerHTML=`Loop A→N→B→A encloses <b>${(W*180/Math.PI).toFixed(0)}°</b> of longitude, which on a unit sphere is an area of <b>${W.toFixed(2)}</b> steradians. The arrow came back turned by <b>${Math.abs(deg).toFixed(1)}°</b> (computed by carrying it arc by arc), which is the <b>holonomy</b>. On a flat sheet the same loop returns it unchanged: 0°. Curvature is what makes the round trip leave a mark.`;
+  // part 2
+  const orig=(a,w)=>a==='garden'?(w==='winter'?'tenant':'landlord'):'tenant',flat=(a,w)=>a==='garden'?'landlord':(w==='winter'?'tenant':'tenant');
+  const cases=[['house','summer'],['house','winter'],['garden','summer'],['garden','winter']],hop=+$('#p4h').value;
+  const labs=['original','after EN→DE','after DE→FR','after FR→EN'];
+  let first=-1,html='<table style="border-collapse:collapse;font-size:13px"><tr><th style="text-align:left;padding:4px 10px">case</th>'+labs.map(l=>`<th style="padding:4px 10px">${l}</th>`).join('')+'</tr>';
+  cases.forEach(([a,w])=>{html+=`<tr><td style="padding:4px 10px">broken ${a==='garden'?'fence':'pipe'}, ${w}</td>`;
+    for(let k=0;k<4;k++){const f=hop>=0&&k>=hop+1,who=f?flat(a,w):orig(a,w),bad=who!==orig(a,w);if(bad&&(first<0||k<first))first=k;
+      html+=`<td style="padding:4px 10px;text-align:center;border:1px solid var(--line);background:${bad?'#e0313122':'#2f9e4418'}">${who}${bad?' ✗':''}</td>`}html+='</tr>'});
+  $('#p4tab').innerHTML=html+'</table>';
+  $('#p4chk').innerHTML=hop<0?'Every hop kept the invariant: all four answers match the original. Checking each hop is the commutative-square idea: if every small step passes, the whole chain passes.':
+   `The invariant first broke <b>${labs[first]}</b>, so the culprit is the step that produced that column. Each translation looks fluent on its own; only the check against the original shows it. The broken case is the one in the article: a fence breaks in January and the bill moves to the landlord.`;
+}
+['p4w','p4s','p4h'].forEach(i=>$('#'+i).addEventListener('input',drawPT));
+drawPT();
+
+function drawAll(){drawAttn();drawPG();drawAtlas();drawPK();drawPT()}
 drawAtlas();
 
 /* ================= Part 2: agent frameworks ================= */
@@ -1168,6 +1247,9 @@ const GLOSS=[
 [/\bsteer(ing)?\b/i,'Steering','Adding a feature\'s direction to the model\'s activations while it runs, to push its output towards that concept.','new activation = activation + strength × feature direction\nh = [0.2, 0.5], weather direction d = [1, 0], strength 4 → h + 4·d = [4.2, 0.5]',['features']],
 [/\binterpretability\b/i,'Interpretability','Research into what is happening inside a model: which internal parts represent which concepts.',''],
 [/\bProcrustes\b/,'Orthogonal Procrustes','Find the rotation (possibly with a flip) that lays one cloud of points as closely as possible on another. It has a closed-form answer through a singular value decomposition, so no training loop is needed.','2D: with points a_i and b_i centred, angle = atan2(Σ a×b, Σ a·b). Real models: one SVD of a d × d matrix.'],
+[/\bholonomy\b/i,'Holonomy','The change in a carried vector after a round trip along a closed loop. Zero on a flat sheet; non-zero where the surface is curved.','sphere, loop N pole → equator → equator → N pole, 90° of longitude apart: the arrow comes back turned 90°.'],
+[/\bparallel[- ]transport(ed)?\b/i,'Parallel transport','Carrying a vector along a path without ever turning it on purpose, only as the surface forces it to turn.',''],
+[/\binvariant\b/i,'Invariant','Something that must stay the same however the form changes.','contract: translated three times, the answer to "who pays for the garden fence in winter?" must stay "tenant".'],
 [/\borthogonal\b/i,'Orthogonal map','A map that keeps lengths and angles: rotations and reflections. Two vectors at 90° are still at 90° after it.','rotate (1, 0) and (0, 1) by 40°: they are still 90° apart and still length 1.'],
 [/\bSVD\b/,'Singular value decomposition (SVD)','A way of splitting a matrix into a rotation, a stretch and another rotation. Procrustes alignment reads the best rotation straight from it.',''],
 [/\bactivation patching\b/i,'Activation patching','Overwriting a model\'s internal vector at one place during a run to see how the answer changes.','replace the recipient\'s state at "Germany" with the donor\'s state at "France"; the recipient says Paris.'],
@@ -1301,7 +1383,7 @@ function go(i){i=Math.max(0,Math.min(slides.length-1,i));if(i===cur)return;
   $('#count').textContent=`${i+1} / ${slides.length}`;$('#prog i').style.width=((i+1)/slides.length*100)+'%';
   $('#prev').disabled=i===0;$('#next').disabled=i===slides.length-1;$('#jump').value=id;
   if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);window.scrollTo(0,0);hideTip();
-  if(id==='atlas')drawAtlas();if(id.startsWith('pk'))drawPK();if(id==='playground')drawPG()}
+  if(id==='atlas')drawAtlas();if(id.startsWith('pk')){drawPK();drawPT()}if(id==='playground')drawPG()}
 const byId=h=>slides.findIndex(s=>'#'+s.id===h);
 $('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);
 $('#jump').onchange=e=>go(byId('#'+e.target.value));

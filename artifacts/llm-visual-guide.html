@@ -77,6 +77,7 @@ input[type=range]{accent-color:var(--acc)}
 .bars .b{display:grid;grid-template-columns:110px 1fr 56px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
 .bars .b i{display:block;height:14px;border-radius:3px;background:var(--acc);transition:width .25s}
 .bars .b span:last-child{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+#tsBars .b{grid-template-columns:110px 1fr 80px}
 canvas{border:1px solid var(--line);border-radius:8px;max-width:100%;background:var(--bg)}
 .note{font-size:13px;color:var(--mut);border-left:3px solid var(--line);padding-left:10px;margin:10px 0 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
@@ -103,7 +104,7 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
 <main>
 <section id="intro" data-title="Start here" data-group="How an LLM works">
   <h1 style="margin-top:0">How an LLM works — and the frameworks people build agents with</h1>
-  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then twelve tiny, deterministic toys: next-token sampling, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training, features, embeddings, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models, then one on carrying structure intact round a loop). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
+  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then fifteen tiny, deterministic toys: next-token sampling, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training (with its three stages, perplexity and distillation), features, embeddings, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models, then one on carrying structure intact round a loop). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
   <div class="two">
     <div class="pick"><b>Move along</b><br>Use <b>Next →</b> / <b>← Previous</b> at the bottom, the arrow keys, or the slide menu at the top.</div>
     <div class="pick"><b>Get help on anything</b><br>Hover (or tab to) any slider, button, list or diagram box to see what it does and how.</div>
@@ -244,6 +245,53 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
   <canvas id="pcv" width="360" height="360"></canvas>
   <div class="note" id="pstat"></div>
   <div class="note">Try: 1 layer × 2 neurons on Spiral (can't fit), then 3 × 8. Try learning rate 0.3 and watch it destabilise.</div>
+</section>
+
+<section id="stages" data-title="6b · Three training stages">
+  <h2>6b · Three training stages <span class="tag">ULMFiT · interview with Jeremy Howard</span></h2>
+  <p>Slide 6 trains on one kind of example. A chat model is usually trained in three stages that differ in <b>what one example can teach it</b>. First <b>pre-training</b>: predict the next token over a huge, mixed pile of text. Then <b>supervised fine-tuning</b>: the same task on carefully chosen examples. Then <b>reinforcement learning</b>: the model answers, and the whole answer is judged.</p>
+  <div class="row">
+    <label>Stage <select id="tsStage"><option value="pre">1 · Pre-training</option><option value="sft">2 · Supervised fine-tuning</option><option value="rlhf">3a · RL from human feedback (RLHF)</option><option value="rlvr">3b · RL with verified rewards (RLVR)</option></select></label>
+    <label>Answer length <input id="tsN" type="range" min="1" max="8" value="6"><b id="tsNv"></b></label>
+  </div>
+  <div id="tsEx"></div>
+  <div class="bars" id="tsBars"></div>
+  <div class="note" id="tsInfo"></div>
+  <div class="note">The bars are <b>ceilings</b>, not measurements: naming one token out of 50,000 takes up to log₂ 50,000 ≈ 15.6 bits, a yes/no verdict at most 1 bit. Real text is predictable, so a target token usually teaches far less than the ceiling. The stages also blur: many labs shift the data mix gradually instead of switching at one point.</div>
+  <div class="note">Howard's view, not settled fact: the later stages mostly <i>surface</i> abilities that pre-training put in, and today's reinforcement learning is very inefficient.</div>
+</section>
+
+<section id="perplexity" data-title="6c · Loss and perplexity">
+  <h2>6c · Loss, gradient and perplexity <span class="tag">what pre-training optimises</span></h2>
+  <p>Context: <i>"The cat sat on the …"</i>. Set the model's score (logit) for four candidate words and choose which one really came next. The push on each logit is simply <b>predicted probability − correct answer</b> (1 for the word that came, 0 for the others).</p>
+  <div class="row">
+    <label>Word that came next <select id="lpY"><option value="0">mat</option><option value="1">floor</option><option value="2">sofa</option><option value="3">Kardashian</option></select></label>
+  </div>
+  <div class="row">
+    <label>mat <input class="lpz" type="range" min="-4" max="8" step="0.1" value="5"></label>
+    <label>floor <input class="lpz" type="range" min="-4" max="8" step="0.1" value="3.6"></label>
+    <label>sofa <input class="lpz" type="range" min="-4" max="8" step="0.1" value="3.4"></label>
+    <label>Kardashian <input class="lpz" type="range" min="-4" max="8" step="0.1" value="-2"></label>
+  </div>
+  <div id="lpTab"></div>
+  <div class="note" id="lpInfo"></div>
+  <div class="note">Perplexity is e raised to the average loss over many tokens. Read it as "the model is as unsure as if it were choosing evenly among this many words". Lower is better. Training moves each logit <b>against</b> its gradient, so a positive number means "push down".</div>
+</section>
+
+<section id="distill" data-title="6d · Distillation">
+  <h2>6d · Distillation: learning from a teacher <span class="tag">Hinton, Vinyals, Dean · 2015</span></h2>
+  <p>Ordinary training tells a model only which word came next. <b>Distillation</b> gives a smaller "student" model the bigger "teacher" model's whole probability list. Train the same blank student both ways and compare what it learns.</p>
+  <p><b>Why do it:</b> a big model is slow and costly to run. A small student that copies it can be much cheaper and keep much of its quality. The teacher can label any text, and each word of it says far more than one right answer.</p>
+  <p><b>How:</b> ① run the teacher on a text and keep its probabilities ② run the student on the same text ③ nudge each student logit by <b>teacher's probability − student's probability</b> ④ repeat. At the end, only the student is kept.</p>
+  <div class="row">
+    <label>Target <select id="dsMode"><option value="hard">the one word that came next</option><option value="soft">the teacher's probabilities</option></select></label>
+    <label>Temperature <input id="dsT" type="range" min="1" max="5" step="0.5" value="1"><b id="dsTv"></b></label>
+    <button class="pri" id="dsStep">Train 1 step</button><button id="dsMany">Train 50 steps</button><button id="dsReset">Reset</button>
+  </div>
+  <div id="dsTab"></div>
+  <div class="note" id="dsInfo"></div>
+  <div class="note">With one-word targets the student learns that <i>mat</i> came, and nothing about whether <i>floor</i> is more sensible than <i>Kardashian</i>. The teacher's list carries that ordering. A higher temperature flattens the list, so the small probabilities count for more. Toy limits: one context, four words, and the student's four logits are trained directly.</div>
+  <div class="note">Framing for 6b–6d: Jeremy Howard interviewed on The Joe Walker Podcast (recorded 2026-12-09). The numbers and toys are mine, not from the interview.</div>
 </section>
 
 <section id="features">
@@ -674,6 +722,49 @@ function drawPT(){
 }
 ['p4w','p4s','p4h'].forEach(i=>$('#'+i).addEventListener('input',drawPT));
 drawPT();
+
+/* training stages, perplexity, distillation */
+const softm=(z,T=1)=>{const m=Math.max(...z),e=z.map(x=>Math.exp((x-m)/T)),t=e.reduce((a,b)=>a+b);return e.map(x=>x/t)};
+const DWORDS=['mat','floor','sofa','Kardashian'];
+function tbl(head,rows){const c='padding:4px 8px;border-bottom:1px solid var(--line);text-align:left';
+  return `<table style="border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums"><tr>${head.map(h=>`<th style="${c}">${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td style="${c}">${x}</td>`).join('')}</tr>`).join('')}</table>`}
+const meter=(p,col)=>`<span style="display:inline-block;width:90px;margin-right:6px"><i style="display:block;height:10px;border-radius:3px;width:${(p*100).toFixed(1)}%;background:${col}"></i></span>${(p*100).toFixed(1)}%`;
+function drawStages(){const k=$('#tsStage').value,n=+$('#tsN').value,q=['What','is','the','capital','of','France','?'],a=['The','capital','of','France','is','Paris','.','Done'].slice(0,n);
+  $('#tsNv').textContent=n+' tokens';
+  const tok=(w,on)=>`<span class="tok" style="${on?'border-color:var(--acc2);border-width:2px':'opacity:.5'}">${w}</span>`;
+  const ans=on=>a.map(w=>tok(w,on)).join('');
+  $('#tsEx').innerHTML={
+    pre:'<div>'+['Paris','is','the','capital','of','France','and','its','largest','city'].slice(0,n+1).map((w,i)=>tok(w,i>0)).join('')+'</div>',
+    sft:'<div>'+q.map(w=>tok(w,false)).join('')+'</div><div>'+ans(true)+'</div>',
+    rlhf:'<div>answer A: '+ans(false)+'</div><div>answer B: '+a.map(w=>tok(w==='Paris'?'Lyon':w,false)).join('')+'</div><div>A person picks: <span class="pill">A is better</span></div>',
+    rlvr:'<div>'+ans(false)+'</div><div>A checker compares with the known answer: <span class="pill">correct = 1</span></div>'}[k];
+  const bits=Math.log2(50000),vals=[n*bits,n*bits,1,1],labs=['pre-training','fine-tuning','RLHF','RLVR'],ks=['pre','sft','rlhf','rlvr'],max=8*bits;
+  bar($('#tsBars'),vals.map((v,i)=>({l:labs[i],v:v/max,b:v,c:ks[i]===k?'var(--acc2)':''})),r=>'≤ '+(r.b<2?r.b:r.b.toFixed(0))+' bit'+(r.b===1?'':'s'));
+  $('#tsInfo').innerHTML={
+    pre:`<b>${n} targets</b> (outlined): at every position the model must guess the next token. No labelling is needed, the text is its own answer key.`,
+    sft:`<b>${n} targets</b>, same loss as pre-training, usually counted on the answer only. The gain comes from <b>which</b> text is chosen.`,
+    rlhf:'<b>One comparison</b> for two whole answers. The model is not told which token made B worse. In practice the choices often train a reward model first.',
+    rlvr:'<b>One right/wrong result</b> for the whole answer. Cheap to check automatically where a checker exists (maths, tests), but it says nothing about how to work with the person asking.'}[k]}
+function drawLoss(){const z=$$('.lpz').map(e=>+e.value),y=+$('#lpY').value,p=softm(z),loss=-Math.log(p[y]);
+  $('#lpTab').innerHTML=tbl(['word','logit','probability','correct answer','gradient (p − answer)'],DWORDS.map((w,i)=>{const g=p[i]-(i===y?1:0);
+    return [w,z[i].toFixed(1),meter(p[i],i===y?'var(--ok)':'var(--acc)'),i===y?1:0,`<b class="${g<0?'ok':'warn'}">${g>=0?'+':'−'}${Math.abs(g).toFixed(3)}</b> ${g<0?'↑ raise':'↓ lower'}`]}));
+  const pp=Math.exp(loss);
+  $('#lpInfo').innerHTML=`Loss for this token = −ln ${p[y].toFixed(4)} = <b>${loss.toFixed(3)}</b>. Perplexity of this one token = e^${loss.toFixed(3)} = <b>${pp<1000?pp.toFixed(2):Math.round(pp).toLocaleString('en')}</b>.`}
+const TEACH=[5,3.6,3.4,-2];let dsZ=[0,0,0,0],dsN=0;
+function dsTemp(){return $('#dsMode').value==='soft'?+$('#dsT').value:1}
+function dsTarget(){return $('#dsMode').value==='soft'?softm(TEACH,dsTemp()):[1,0,0,0]}
+function dsTrain(k){const T=dsTemp(),t=dsTarget();for(let s=0;s<k;s++){const q=softm(dsZ,T);dsZ=dsZ.map((z,i)=>z-0.5*T*(q[i]-t[i]))}dsN+=k;drawDistill()}
+function dsReset(){dsZ=[0,0,0,0];dsN=0;drawDistill()}
+function drawDistill(){const soft=$('#dsMode').value==='soft',t=dsTarget(),q=softm(dsZ),te=softm(TEACH);
+  $('#dsT').disabled=!soft;$('#dsTv').textContent=soft?dsTemp().toFixed(1):'n/a';
+  $('#dsTab').innerHTML=tbl(['word','teacher','training target','student'],DWORDS.map((w,i)=>[w,meter(te[i],'var(--mut)'),meter(t[i],'var(--acc2)'),meter(q[i],'var(--acc)')]));
+  const kl=te.reduce((s,p,i)=>s+p*Math.log(p/q[i]),0);
+  $('#dsInfo').innerHTML=`Steps: <b>${dsN}</b>. Distance from the teacher (KL divergence, 0 = identical): <b>${kl.toFixed(3)}</b>.`}
+$('#tsStage').addEventListener('input',drawStages);$('#tsN').addEventListener('input',drawStages);
+$$('.lpz,#lpY').forEach(e=>e.addEventListener('input',drawLoss));
+$('#dsMode').addEventListener('input',dsReset);$('#dsT').addEventListener('input',dsReset);
+$('#dsStep').onclick=()=>dsTrain(1);$('#dsMany').onclick=()=>dsTrain(50);$('#dsReset').onclick=dsReset;
+drawStages();drawLoss();drawDistill();
 
 function drawAll(){drawAttn();drawPG();drawAtlas();drawPK();drawPT()}
 drawAtlas();
@@ -1259,6 +1350,14 @@ const GLOSS=[
 [/\bcosine\b/i,'Cosine similarity','Similarity of two vectors by the angle between them: 1 = same direction, 0 = unrelated, −1 = opposite.','cos = (a · b) / (|a| · |b|)\na = [1, 2], b = [2, 3]: a · b = 1·2 + 2·3 = 8\n|a| = √5 = 2.236, |b| = √13 = 3.606\ncos = 8 / (2.236 × 3.606) = 8 / 8.062 = 0.992 (almost the same direction)\n[1, 0] vs [0, 1] → 0 (unrelated)'],
 [/\bnearest neighbou?rs?\b/i,'Nearest neighbours','The points closest to a given point; in embedding space, the most similar items.','distance from (0, 0) to (3, 4) = √(3² + 4²) = √25 = 5. Sort every point by distance, keep the 5 smallest.'],
 [/\bclusters?\b/i,'Cluster','A group of points that sit close together — in embeddings, usually items with related meaning.','',['atlas']],
+[/\bpre-?training\b/i,'Pre-training','The first, largest training stage: predict the next token over a huge mixed collection of text.',''],
+[/\bfine-tuning\b/i,'Fine-tuning','More training of an already trained model on narrower, chosen data.',''],
+[/\bRLHF\b/,'RLHF','Reinforcement learning from human feedback: people choose the better of two answers and the model is trained towards what they prefer.',''],
+[/\bRLVR\b/,'RLVR','Reinforcement learning with verified rewards: a program checks whether the answer is right and rewards the model if it is.',''],
+[/\bdistillation\b/i,'Distillation','Training a student model to copy a teacher model\'s output probabilities.',''],
+[/\bperplexity\b/i,'Perplexity','e raised to the average cross-entropy: how many equally likely words the model is effectively choosing between.','p = 0.25 for every right word → loss 1.386 → perplexity 4'],
+[/\bgradient\b/i,'Gradient','For each number being trained: which way, and how steeply, the loss changes when it goes up.',''],
+[/\bKL divergence\b/i,'KL divergence','A measure of how different one probability distribution is from another: Σ p · ln(p / q). 0 when they match.',''],
 [/\bLLMs?\b/,'LLM (large language model)','A neural network trained on huge amounts of text to predict the next token; chat assistants are LLMs fine-tuned to follow instructions.',''],
 [/\bagent loop\b/i,'Agent loop','The cycle at the heart of an agent: call the model → run the tools it asks for → feed results back → repeat until it answers.',''],
 [/\bagents?\b/i,'Agent','An LLM in a loop that can call tools, look at the results and decide the next step until the task is done.','"Fix the failing test": read file → run tests → edit → run tests again.'],
@@ -1354,6 +1453,17 @@ const TIPS={
 '#pPlay':'Start or pause training. Each frame runs 3 epochs of stochastic gradient descent.',
 '#pReset':'New random weights; epoch back to 0.',
 '#pcv':'Background colour = the network\'s prediction at that point; dots = training data. Stronger colour = more confident.',
+'#tsStage':'Which training stage to look at. The example and the outlined targets change.',
+'#tsN':'How many tokens the answer has. More tokens mean more next-token targets, but still one verdict in reinforcement learning.',
+'#tsBars':'Upper limit on the feedback one example can give at each stage.',
+'#lpY':'The word that really came next in the training text.',
+'#lpTab':'Logits become probabilities through softmax. The last column is the gradient of the loss for each logit.',
+'#dsMode':'What the student is trained to match. Changing it resets the student.',
+'#dsT':'Softens teacher and student probabilities while training. Changing it resets the student.',
+'#dsStep':'One gradient-descent update of the student\'s four logits.',
+'#dsMany':'Fifty updates at once.',
+'#dsReset':'Student back to all-zero logits (25% each).',
+'#dsTab':'Teacher: fixed. Target: what training aims at. Student: what it predicts now, at temperature 1.',
 '#fIn':'Type any text. Words in a toy feature\'s keyword list get outlined in that feature\'s colour.',
 '#fSt':'Pick a feature to amplify in the toy next-word distribution, like feature steering on Neuronpedia.',
 '#fStr':'How hard to push the chosen feature. 0 = no steering.',
@@ -1363,6 +1473,7 @@ const TIPS={
 Object.entries(TIPS).forEach(([s,t])=>{const el=$(s);if(!el)return;const host=el.matches('input,select')&&el.closest('label')||el;host.dataset.tip=t;el.setAttribute('aria-description',t)});
 $$('main .fwplay').forEach(b=>b.dataset.tip='Animate one run step by step. Each box lights up in order with a one-line explanation.');
 $$('main .fwcopy').forEach(b=>b.dataset.tip='Copy the example to the clipboard. It is a sketch adapted from the quickstart: install the package and set an API key first.');
+$$('main .lpz').forEach(e=>{e.closest('label').dataset.tip='Raw score the model gives this word. Higher means more likely.'});
 const tip=$('#tip');let tipEl=null;
 function placeTip(x,y){const r=tip.getBoundingClientRect();let L=x+14,T=y+18;if(L+r.width>innerWidth-8)L=innerWidth-r.width-8;if(T+r.height>innerHeight-60)T=y-r.height-12;tip.style.left=Math.max(8,L)+'px';tip.style.top=Math.max(8,T)+'px'}
 function showTip(el,x,y){tipEl=el;tip.textContent=el.dataset.tip;tip.classList.add('on');placeTip(x,y)}

@@ -104,7 +104,7 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
 <main>
 <section id="intro" data-title="Start here" data-group="How an LLM works">
   <h1 style="margin-top:0">How an LLM works — and the frameworks people build agents with</h1>
-  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then fifteen tiny, deterministic toys: next-token sampling, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training (with its three stages, perplexity and distillation), features, embeddings, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models, then one on carrying structure intact round a loop). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
+  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then sixteen tiny, deterministic toys: next-token sampling and its settings, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training (with its three stages, perplexity and distillation), features, embeddings, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models, then one on carrying structure intact round a loop). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
   <div class="two">
     <div class="pick"><b>Move along</b><br>Use <b>Next →</b> / <b>← Previous</b> at the bottom, the arrow keys, or the slide menu at the top.</div>
     <div class="pick"><b>Get help on anything</b><br>Hover (or tab to) any slider, button, list or diagram box to see what it does and how.</div>
@@ -144,6 +144,31 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
   </div>
   <div class="bars" id="tokbars"></div>
   <div class="note">Low temperature → the top token dominates (near-greedy). High temperature → the distribution flattens. Top-k zeroes out everything below rank k, then renormalises.</div>
+</section>
+
+<section id="knobs" data-title="1b · The sampling knobs" data-group="How an LLM works">
+  <h2>1b · The sampling knobs <span class="tag">temperature · top-k · top-p · min-p</span></h2>
+  <p>The model only gives scores. These settings decide how one token is picked from them. Switch the context between <b>confident</b> and <b>unsure</b> and see which settings adapt.</p>
+  <div class="row">
+    <label>Context <select id="knC"><option value="0">confident: "The capital of France is …"</option><option value="1">unsure: "My favourite thing to do is …"</option></select></label>
+  </div>
+  <div class="row">
+    <label>Temperature <input id="knT" type="range" min="0.1" max="3" step="0.05" value="1"><b id="knTv"></b></label>
+    <label>Top-k <input id="knK" type="range" min="1" max="10" step="1" value="10"><b id="knKv"></b></label>
+    <label>Top-p <input id="knP" type="range" min="0.05" max="1" step="0.05" value="0.9"><b id="knPv"></b></label>
+    <label>Min-p <input id="knM" type="range" min="0" max="0.9" step="0.05" value="0"><b id="knMv"></b></label>
+    <label>Repetition penalty <input id="knR" type="range" min="1" max="3" step="0.1" value="1"><b id="knRv"></b></label>
+  </div>
+  <div class="bars" id="knBars"></div>
+  <div class="note" id="knInfo"></div>
+  <div class="row">
+    <label>Max tokens <input id="knN" type="range" min="1" max="12" value="6"><b id="knNv"></b></label>
+    <label>Seed <input id="knS" type="number" min="0" value="7" style="width:80px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></label>
+    <button class="pri" id="knGo">Generate</button><button id="knNext">New seed</button>
+  </div>
+  <div id="knOut"></div>
+  <div class="note">Order used here: repetition penalty, temperature, top-k, top-p, min-p. Libraries differ in the order and in which settings they offer, and some hosted models restrict or ignore them. A seed repeats a run only if everything else is the same, and hosted services may not guarantee even that.</div>
+  <div class="note">Toy limit: every step reuses the same ten scores, so the output is not a sentence. It shows how the settings change variety, repetition and length.</div>
 </section>
 
 <section id="attn-goal">
@@ -766,6 +791,32 @@ $('#dsMode').addEventListener('input',dsReset);$('#dsT').addEventListener('input
 $('#dsStep').onclick=()=>dsTrain(1);$('#dsMany').onclick=()=>dsTrain(50);$('#dsReset').onclick=dsReset;
 drawStages();drawLoss();drawDistill();
 
+/* sampling knobs */
+const KN=[[['Paris',9],['the',4],['a',3.2],['located',3],['Lyon',2],['home',1.8],['called',1.5],['not',1],['big',.5],['banana',-2]],
+ [['read',3],['walk',2.8],['cook',2.7],['swim',2.5],['sleep',2.4],['paint',2.3],['travel',2.2],['sing',2],['garden',1.8],['banana',-1]]];
+function knDist(used){const W=KN[+$('#knC').value],T=+$('#knT').value,K=+$('#knK').value,P=+$('#knP').value,M=+$('#knM').value,R=+$('#knR').value;
+  const z=W.map(([w,v])=>used.has(w)?(v>0?v/R:v*R):v),p=softm(z,T);
+  const ord=p.map((_,i)=>i).sort((a,b)=>p[b]-p[a]),cut=W.map(()=>'');
+  ord.slice(K).forEach(i=>cut[i]='top-k');
+  let keep=ord.slice(0,K);const tk=keep.reduce((a,i)=>a+p[i],0);let c=0;
+  keep=keep.filter(i=>{const inside=c<P-1e-9;c+=p[i]/tk;if(!inside)cut[i]='top-p';return inside});
+  const top=p[keep[0]];keep=keep.filter(i=>{const ok=p[i]>=M*top;if(!ok)cut[i]='min-p';return ok});
+  const tot=keep.reduce((a,i)=>a+p[i],0);
+  return{W,cut,n:keep.length,q:p.map((x,i)=>cut[i]?0:x/tot)}}
+function drawKnobs(){const d=knDist(new Set());
+  [['T',2],['K',0],['P',2],['M',2],['R',1],['N',0]].forEach(([k,n])=>$('#kn'+k+'v').textContent=(+$('#kn'+k).value).toFixed(n));
+  bar($('#knBars'),d.W.map(([w],i)=>({l:w,v:d.q[i],cut:d.cut[i]})),r=>r.cut||(r.v*100).toFixed(1)+'%');
+  $('#knInfo').innerHTML=`<b>${d.n} of ${d.W.length}</b> words can be picked for the first token. A label instead of a percentage names the setting that removed the word.`;
+  $('#knOut').innerHTML=''}
+function knGen(){const r=rng(Math.imul((+$('#knS').value|0)+1,2654435761)),used=new Set(),out=[],N=+$('#knN').value;r();r();
+  for(let s=0;s<N;s++){const d=knDist(used);let x=r(),i=0,last=0;for(;i<d.q.length;i++){if(!d.q[i])continue;last=i;x-=d.q[i];if(x<0)break}
+    const w=d.W[i<d.q.length?i:last][0];out.push(w);used.add(w)}
+  $('#knOut').innerHTML=out.map(w=>`<span class="tok">${w}</span>`).join('')+` <span class="pill">stopped: max tokens (${N})</span><div class="meta">${new Set(out).size} different words in ${N} tokens</div>`;
+  return out}
+['knC','knT','knK','knP','knM','knR','knN','knS'].forEach(i=>$('#'+i).addEventListener('input',drawKnobs));
+$('#knGo').onclick=knGen;$('#knNext').onclick=()=>{$('#knS').value=(+$('#knS').value|0)+1;drawKnobs();knGen()};
+drawKnobs();
+
 function drawAll(){drawAttn();drawPG();drawAtlas();drawPK();drawPT()}
 drawAtlas();
 
@@ -1293,6 +1344,9 @@ const GLOSS=[
 [/\bsoftmax\b/i,'Softmax','Turns a list of scores into probabilities that are all positive and add up to 1: exponentiate each score, then divide by the total.','scores [2, 1, 0]\n1) exponentiate: e² = 7.389, e¹ = 2.718, e⁰ = 1\n2) add them up: 7.389 + 2.718 + 1 = 11.107\n3) divide each by the total: 7.389 / 11.107 = 0.665, 2.718 / 11.107 = 0.245, 1 / 11.107 = 0.090\n→ probabilities [0.665, 0.245, 0.090], which sum to 1.\nFormula: softmax(xᵢ) = eˣⁱ / Σⱼ eˣʲ\n\nWhy exp?\n• Always positive: dividing raw scores by their sum breaks on negatives and gives a 0 logit zero chance ([2,1,0] → [0.67, 0.33, 0]).\n• Only differences matter: [12,11,10] gives the same result as [2,1,0], because a shared constant cancels. Each +1 in a logit multiplies the odds by e ≈ 2.718.\n• Logits are log-probabilities, and exp undoes the log. Training stays simple too: the gradient of −log softmax is (predicted − target).\n• A \"soft\" max: the biggest score gets most of the probability, not all of it.\nAveraging logits from two models = a geometric mean of their probabilities: √(0.8·0.5), √(0.2·0.5) → [0.667, 0.333].'],
 [/\btemperature\b/i,'Temperature','A dial on randomness: every logit is divided by it before softmax. Below 1 makes the top choice dominate; above 1 spreads probability out.','logits [2, 1, 0]\nT = 0.5: divide → [4, 2, 0]; e⁴ = 54.598, e² = 7.389, e⁰ = 1; sum 62.987 → [0.867, 0.117, 0.016] (sharper)\nT = 1: → [0.665, 0.245, 0.090]\nT = 2: divide → [1, 0.5, 0]; e¹ = 2.718, e^0.5 = 1.649, e⁰ = 1; sum 5.367 → [0.506, 0.307, 0.186] (flatter)'],
 [/\btop-k\b/i,'Top-k','Sampling restriction: keep only the k most likely tokens, drop the rest, renormalise. k = 1 is greedy decoding.','probabilities [0.5, 0.3, 0.2], k = 2\n1) keep the top 2: [0.5, 0.3], drop 0.2\n2) their sum: 0.5 + 0.3 = 0.8\n3) renormalise: 0.5 / 0.8 = 0.625, 0.3 / 0.8 = 0.375\n→ [0.625, 0.375, 0]'],
+[/\btop-p\b/i,'Top-p (nucleus) sampling','Keep the most likely tokens until their probabilities add up to p, drop the rest, renormalise.','0.5, 0.3, 0.15, 0.05 with p = 0.8 → keep the first two'],
+[/\bmin-p\b/i,'Min-p','Drop tokens whose probability is below min-p times that of the most likely token.','top token 0.6, min-p 0.1 → drop everything under 0.06'],
+[/\brepetition penalty\b/i,'Repetition penalty','Lowers the score of tokens already used, so the model repeats itself less.','positive logit 3, penalty 1.5 → 2'],
 [/\bgreedy\b/i,'Greedy decoding','Always pick the single most likely next token. Deterministic, but can be repetitive.','probabilities [0.665, 0.245, 0.090] → argmax = token 1, every time. Same prompt → same output.'],
 [/\bsampl(e|ed|es|ing)\b/i,'Sampling','Picking the next token at random according to its probability, so likely tokens win often but not always.','probabilities [0.665, 0.245, 0.090] → stack them on a 0–1 line:\ntoken 1: 0 – 0.665, token 2: 0.665 – 0.910, token 3: 0.910 – 1\ndraw a random number r = 0.72 → it falls in 0.665 – 0.910 → token 2.\nOver 100 draws: ≈ 67, 24 and 9 times.'],
 [/\bprobabilit(y|ies)\b/i,'Probability','How likely an outcome is, from 0 (never) to 1 (always). Over all tokens they add up to 1.','[0.665, 0.245, 0.090]: each between 0 and 1, and 0.665 + 0.245 + 0.090 = 1.'],
@@ -1464,6 +1518,17 @@ const TIPS={
 '#dsMany':'Fifty updates at once.',
 '#dsReset':'Student back to all-zero logits (25% each).',
 '#dsTab':'Teacher: fixed. Target: what training aims at. Student: what it predicts now, at temperature 1.',
+'#knC':'A context where one word is obvious, or one where many words are plausible.',
+'#knT':'Divides every logit before softmax. Low: sharp. High: flat.',
+'#knK':'Keep only the k most likely words. 10 = off here.',
+'#knP':'Keep the most likely words until they add up to p. 1 = off.',
+'#knM':'Drop words below this fraction of the top word\'s probability. 0 = off.',
+'#knR':'Lowers the score of words already generated. 1 = off. Affects the second token onwards.',
+'#knN':'Generation stops after this many tokens, finished or not.',
+'#knS':'Starting point of the random generator. Same seed and settings give the same output.',
+'#knGo':'Generate tokens one at a time with these settings.',
+'#knNext':'Add 1 to the seed and generate again.',
+'#knBars':'Probabilities for the first generated token after all settings.',
 '#fIn':'Type any text. Words in a toy feature\'s keyword list get outlined in that feature\'s colour.',
 '#fSt':'Pick a feature to amplify in the toy next-word distribution, like feature steering on Neuronpedia.',
 '#fStr':'How hard to push the chosen feature. 0 = no steering.',

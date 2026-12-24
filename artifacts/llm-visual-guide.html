@@ -65,7 +65,7 @@ pre.code{background:var(--bg);border:1px solid var(--line);border-radius:8px;pad
 h1{font-size:26px;margin:18px 0 4px}h2{font-size:20px;margin:0 0 2px}
 .sub{color:var(--mut);margin:0 0 12px}
 .src{font-size:12.5px;color:var(--mut);margin-bottom:10px}
-.src a{color:var(--acc)}
+.src a,.note a{color:var(--acc)}
 .cm{color:var(--ok)}.cs{color:var(--acc2)}.co{color:var(--warn)}
 #pk3 td,#pk3 th{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px;color:var(--mut);margin-left:6px;vertical-align:middle}
@@ -104,7 +104,7 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
 <main>
 <section id="intro" data-title="Start here" data-group="How an LLM works">
   <h1 style="margin-top:0">How an LLM works — and the frameworks people build agents with</h1>
-  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then seventeen tiny, deterministic toys: next-token sampling and its settings, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, inference, training (with its three stages, perplexity and distillation), features, embeddings, why vectors need so many dimensions, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models, then one on carrying structure intact round a loop). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
+  <p class="sub">A slide deck in two parts. <b>Part 1</b> starts with the statistics you need, then eighteen tiny, deterministic toys: next-token sampling and its settings, the goal of attention, attention, how one model handles many languages, the KV cache, mixture of experts, the feed-forward layer (ReLU vs SwiGLU), inference, training (with its three stages, perplexity and distillation), features, embeddings, why vectors need so many dimensions, and how two models' embedding spaces line up (three slides on a rotation that carries facts between models, then one on carrying structure intact round a loop). They are simplified models with hand-set numbers, not real model weights. <b>Part 2</b> has one slide per agent framework, with facts and code checked against each project's official documentation, and ends with an interactive "which one should I pick?".</p>
   <div class="two">
     <div class="pick"><b>Move along</b><br>Use <b>Next →</b> / <b>← Previous</b> at the bottom, the arrow keys, or the slide menu at the top.</div>
     <div class="pick"><b>Get help on anything</b><br>Hover (or tab to) any slider, button, list or diagram box to see what it does and how.</div>
@@ -242,6 +242,54 @@ footer{color:var(--mut);font-size:12.5px;text-align:center;padding:20px}
   </div>
   <div class="bars" id="mbars"></div>
   <div id="mstats" class="note"></div>
+</section>
+
+<section id="ffn">
+  <h2>4b · Inside the feed-forward layer: ReLU vs SwiGLU <span class="tag">Shazeer 2020 · GLU Variants Improve Transformer</span></h2>
+  <p>Every transformer layer is attention followed by a feed-forward network that works on each token on its own. The classic version is two matrices with a ReLU between them. Most open-weight LLMs today (PaLM, LLaMA, Mistral, Qwen, DeepSeek) use SwiGLU instead: a second branch <b>V</b> multiplies the activation element by element, so one branch decides how much of the other gets through. That multiplication is the <b>gate</b>.</p>
+  <svg id="fdiag" viewBox="0 0 600 320" style="width:100%;max-width:600px;display:block;margin:6px auto;font:13px system-ui,sans-serif" role="img" aria-label="ReLU feed-forward block next to a SwiGLU block">
+    <g style="stroke:var(--mut);stroke-width:1.5;fill:none">
+      <path d="M140 268V36"/>
+      <path d="M420 268v-14q0-10-12-14l-40-12q-12-4-12-14V140q0-10 12-14l40-12q12-4 12-14M420 254q0-10 12-14l40-12q12-4 12-14V140q0-10-12-14l-40-12q-12-4-12-14M420 92V36"/>
+    </g>
+    <g style="fill:var(--ink);text-anchor:middle">
+      <text x="140" y="16" style="font-weight:600">ReLU</text><text x="420" y="16" style="font-weight:600">SwiGLU</text>
+      <text x="140" y="286">x</text><text x="420" y="286">x</text><text x="140" y="30">y</text><text x="420" y="30">y</text>
+    </g>
+    <g style="fill:var(--bg);stroke:var(--line)">
+      <rect x="110" y="198" width="60" height="26" rx="6"/><rect x="104" y="138" width="72" height="26" rx="6" style="stroke:var(--mut)"/><rect x="110" y="62" width="60" height="26" rx="6"/>
+      <rect x="326" y="192" width="60" height="26" rx="6"/><rect x="320" y="146" width="72" height="26" rx="6" style="stroke:var(--acc2)"/><rect x="454" y="168" width="60" height="26" rx="6" style="stroke:var(--acc)"/><rect x="390" y="52" width="60" height="26" rx="6"/>
+      <circle cx="420" cy="104" r="12" style="stroke:var(--acc2)"/>
+    </g>
+    <g style="fill:var(--ink);text-anchor:middle">
+      <text x="140" y="216">W₁</text><text x="140" y="156">ReLU</text><text x="140" y="80">W₂</text>
+      <text x="356" y="210">W</text><text x="356" y="164" style="fill:var(--acc2)">Swish</text><text x="484" y="186" style="fill:var(--acc)">V</text><text x="420" y="70">W₂</text>
+      <text x="420" y="109" style="fill:var(--acc2);font-weight:700">×</text>
+    </g>
+    <g style="fill:var(--mut);font-size:11.5px">
+      <text x="178" y="215">d → 4d</text><text x="178" y="79">4d → d</text>
+      <text x="252" y="210">d → ⅔·4d</text><text x="520" y="186">d → ⅔·4d</text><text x="456" y="69">⅔·4d → d</text><text x="438" y="102">element-wise</text>
+      <text x="140" y="310" style="text-anchor:middle;font-size:12.5px">y = ReLU(xW₁) W₂</text><text x="420" y="310" style="text-anchor:middle;font-size:12.5px">y = (Swish(xW) ⊗ xV) W₂</text>
+    </g>
+  </svg>
+  <div class="two">
+    <div>
+      <div class="row">
+        <label>One unit's input from W: xW <input id="fz" type="range" min="-4" max="4" step="0.1" value="-1"><b id="fzv"></b></label>
+        <label>The same unit's gate from V: xV <input id="fv" type="range" min="-2" max="2" step="0.1" value="1.5"><b id="fvv"></b></label>
+      </div>
+      <svg id="fplot" viewBox="0 0 360 220" style="width:100%;max-width:360px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--bg)" role="img" aria-label="ReLU, GELU and Swish curves"></svg>
+      <div class="note" id="fout"></div>
+    </div>
+    <div>
+      <div class="row">
+        <label>Model width d <select id="fd"><option value="512">512 (small)</option><option value="4096" selected>4,096 (LLaMA 7B)</option><option value="8192">8,192 (LLaMA 65B)</option></select></label>
+      </div>
+      <div class="bars" id="ffbars"></div>
+      <div class="note">The third matrix V is paid for by shrinking the hidden width to ⅔ of 4d, so the parameter count and compute match the ReLU version. That keeps the comparison fair. LLaMA rounds the hidden width up to a multiple of 256. Biases are left out, as in both papers.</div>
+    </div>
+  </div>
+  <div class="note">Shazeer's paper showed SwiGLU and its siblings (GEGLU, ReGLU) reaching lower loss than ReLU and GELU at the same size, and gave no theory for it: <i>"We offer no explanation as to why these architectures seem to work; we attribute their success, as all else, to divine benevolence."</i> Gemma uses the GELU sibling, GeGLU. Sources: <a href="https://arxiv.org/abs/2002.05202">Shazeer 2020</a>, <a href="https://arxiv.org/abs/2204.02311">PaLM 2022</a>, <a href="https://arxiv.org/abs/2302.13971">LLaMA 2023</a>.</div>
 </section>
 
 <section id="inference">
@@ -459,7 +507,7 @@ function rng(seed){let s=seed>>>0;return()=>((s=(s*1664525+1013904223)>>>0)/4294
 function bar(el,rows,fmt){el.innerHTML=rows.map(r=>`<div class="b"><span>${r.l}</span><span><i style="width:${Math.max(0,Math.min(100,r.v*100))}%;${r.c?'background:'+r.c:''}"></i></span><span>${fmt?fmt(r):(r.v*100).toFixed(1)+'%'}</span></div>`).join('')}
 
 /* theme */
-const SECS=[['tokens','1 · Next-token prediction'],['attn-goal','2a · Self-attention: the goal'],['attention','2b · Self-attention: Q, K, V in action'],['langs','2c · One model, many languages'],['variants','3 · Attention variants & KV cache'],['moe','4 · Mixture of Experts'],['inference','5 · Prefill, decode & KV cache'],['playground','6 · Train a tiny network'],['features','7 · Features & steering'],['atlas','8 · Embedding map']];
+const SECS=[['tokens','1 · Next-token prediction'],['attn-goal','2a · Self-attention: the goal'],['attention','2b · Self-attention: Q, K, V in action'],['langs','2c · One model, many languages'],['variants','3 · Attention variants & KV cache'],['moe','4 · Mixture of Experts'],['ffn','4b · ReLU vs SwiGLU'],['inference','5 · Prefill, decode & KV cache'],['playground','6 · Train a tiny network'],['features','7 · Features & steering'],['atlas','8 · Embedding map']];
 SECS.forEach(([i,t])=>{const s=$('#'+i);s.dataset.title=t;s.dataset.group='How an LLM works'});
 $('#theme').onclick=()=>{const d=document.documentElement,dark=cssv('--bg')==='#14171b';d.dataset.theme=dark?'light':'dark';drawAll()};
 
@@ -552,6 +600,24 @@ function drawMoE(){const k=+$('#mK').value,bal=+$('#mB').value/100,E=8,N=64,r=rn
   $('#mbars').innerHTML=load.map((l,e)=>`<div class="b"><span>Expert ${e+1}</span><span><i style="width:${l/N*100}%;background:${l>ideal*1.5?'var(--warn)':l<ideal*.5?'var(--mut)':'var(--ok)'}"></i></span><span>${l}</span></div>`).join('');
   $('#mstats').innerHTML=`${N} tokens × top-${k} = ${tot} expert calls; perfectly even = ${ideal.toFixed(0)} each. Busiest expert: <b>${mx}</b> (${(mx/ideal).toFixed(1)}× ideal). Active parameters per token ≈ ${k}/8 of the expert weights — that is why MoE models are large but cheap to run. Red = overloaded, grey = starved.`}
 $('#mK').oninput=$('#mB').oninput=drawMoE;$('#mNew').onclick=()=>{mSeed=Math.random()*1e9|0;drawMoE()};drawMoE();
+
+/* 4b FFN: ReLU vs SwiGLU */
+const fSig=z=>1/(1+Math.exp(-z)),fRelu=z=>Math.max(0,z),fGelu=z=>0.5*z*(1+Math.tanh(Math.sqrt(2/Math.PI)*(z+0.044715*z**3))),fSwish=z=>z*fSig(z);
+function drawFFN(){const z=+$('#fz').value,v=+$('#fv').value,d=+$('#fd').value;$('#fzv').textContent=z.toFixed(1);$('#fvv').textContent=v.toFixed(1);
+  const W=360,H=220,X=t=>(t+4)/8*W,Y=t=>H-(t+1)/5*H,C=[['ReLU',fRelu,'var(--mut)'],['GELU',fGelu,'var(--acc)'],['Swish',fSwish,'var(--acc2)']];
+  let s=`<path d="M${X(0)} 0V${H}M0 ${Y(0)}H${W}" style="stroke:var(--line)"/>`;
+  C.forEach(([n,f,c],k)=>{let p='';for(let i=0;i<=160;i++){const t=-4+i/20;p+=(i?'L':'M')+X(t).toFixed(1)+','+Y(f(t)).toFixed(1)}
+    s+=`<path d="${p}" style="fill:none;stroke:${c};stroke-width:2${k===0?';stroke-dasharray:5 4':''}"/><circle cx="${X(z)}" cy="${Y(f(z))}" r="4.5" style="fill:${c}"/><text x="10" y="${18+k*16}" style="fill:${c};font:12px system-ui">${n}</text>`});
+  s+=`<path d="M${X(z)} 0V${H}" style="stroke:var(--mut);stroke-dasharray:2 3"/><text x="${W-6}" y="${Y(0)-5}" style="fill:var(--mut);font:11px system-ui;text-anchor:end">xW →</text>`;
+  $('#fplot').innerHTML=s;
+  const r=fRelu(z),g=fGelu(z),w=fSwish(z),o=w*v,f3=x=>(x<0?'−':'')+Math.abs(x).toFixed(3);
+  let why=z<0?`ReLU outputs 0 here, and its slope is 0, so training gets no signal through this unit for this token. Swish lets a small value (as low as −0.278) and a slope through.`:`For large positive inputs all three curves are close to a straight line.`;
+  if(v<0)why+=` The gate is negative, so it flips the sign: a ReLU unit can only hand W₂ values ≥ 0.`;else if(Math.abs(v)<0.3)why+=` The gate is near 0, so it almost shuts this unit off for this token.`;
+  $('#fout').innerHTML=`ReLU(${z.toFixed(1)}) = <b>${f3(r)}</b> · GELU = <b>${f3(g)}</b> · Swish = <b>${f3(w)}</b><br>SwiGLU unit = Swish(xW) × xV = ${f3(w)} × ${v.toFixed(1)} = <b>${f3(o)}</b><br>${why}`;
+  const ff=4*d,dm=Math.round(8*d/3),dl=Math.ceil(8*d/3/256)*256,fm=n=>n>=1e6?(n/1e6).toFixed(1)+'M':(n/1e3).toFixed(0)+'K',mx=3*d*ff;
+  const rows=[['ReLU, hidden 4d = '+ff.toLocaleString(),2*d*ff,'var(--mut)'],['SwiGLU, hidden 4d',3*d*ff,'var(--warn)'],['SwiGLU, hidden ⅔·4d ≈ '+dm.toLocaleString(),3*d*dm,'var(--acc2)'],['LLaMA: rounded to '+dl.toLocaleString(),3*d*dl,'var(--ok)']];
+  $('#ffbars').innerHTML=rows.map(([l,p,c])=>`<div class="b" style="grid-template-columns:190px 1fr 110px"><span>${l}</span><span><i style="width:${p/mx*100}%;background:${c}"></i></span><span>${fm(p)} · ${(p/(2*d*ff)).toFixed(2)}×</span></div>`).join('')+`<div class="note">Parameters in one layer's FFN; × = relative to ReLU.</div>`}
+$('#fz').oninput=$('#fv').oninput=$('#fd').oninput=drawFFN;drawFFN();
 
 /* 5 inference */
 let iStep=0,iTimer=null;
@@ -1425,6 +1491,11 @@ const GLOSS=[
 [/\bmemory-bandwidth-bound\b/i,'Memory-bandwidth-bound','Speed limited by how fast data moves from memory to the chip. Decode is memory-bound: it re-reads all weights for every token.','decode reads all weights once per token. 14 GB of weights at 2 TB/s memory bandwidth:\n14 GB ÷ 2,000 GB/s = 7 ms per token → at most ≈ 143 tokens/s for one sequence, however fast the arithmetic is.'],
 [/\bmatmul\b/i,'Matmul','Matrix multiplication — the operation that makes up most of an LLM\'s compute.','(m × k) · (k × n) costs m · k · n multiply-adds.\none token through a 4,096 × 4,096 weight matrix: 1 × 4,096 × 4,096 = 16.8M multiply-adds.'],
 [/\bneural net(work)?s?\b|\bnets?\b(?= )/i,'Neural network','Layers of simple units (neurons) connected by weights; training adjusts the weights so the outputs match examples.',''],
+[/\bSwiGLU\b/,'SwiGLU','The gated feed-forward layer most current LLMs use instead of ReLU or GELU. Two branches read the token: one goes through Swish, the other (V) multiplies it element by element, then W₂ maps back. It trains to lower loss at the same size; its author said he could not explain why.','y = (Swish(xW) ⊗ xV) W₂\none unit: xW = 1, xV = 2 → Swish(1) × 2 = 0.731 × 2 = 1.462\nxV = −0.5 → 0.731 × −0.5 = −0.366 (the gate flips the sign)'],
+[/\bfeed-forward network\b|\bFFN\b/i,'Feed-forward network (FFN)','The part of each transformer layer that works on every token on its own: widen, apply a non-linearity, narrow back. Classic: ReLU between two matrices; most current LLMs: SwiGLU.','d = 4,096, hidden 16,384 with ReLU: 2 × 4,096 × 16,384 = 134.2M parameters per layer.\nLLaMA 7B, SwiGLU, hidden 11,008: 3 × 4,096 × 11,008 = 135.3M.'],
+[/\bReLU\b/,'ReLU','Rectified linear unit: keep positive numbers, replace negative ones with 0. The classic activation in transformer FFNs.','ReLU(−2) = 0, ReLU(0.5) = 0.5, ReLU(3) = 3.'],
+[/\bGELU\b/,'GELU','Gaussian error linear unit: a smooth ReLU that lets small negative values through. Used in BERT and GPT-2.','GELU(−1) ≈ −0.159, GELU(1) ≈ 0.841.'],
+[/\bSwish\b/,'Swish (SiLU)','x × sigmoid(x): another smooth ReLU with a small dip below 0 (lowest value −0.278).','Swish(1) = 1 × 0.731 = 0.731\nSwish(−1) = −1 × 0.269 = −0.269'],
 [/\bMLP\b/,'MLP (multi-layer perceptron)','The simplest neural network: fully connected layers with a non-linearity between them.','the toy on slide 6 (2 inputs, two hidden layers of 8, 1 output):\n(2·8 + 8) + (8·8 + 8) + (8·1 + 1) = 24 + 72 + 9 = 105 parameters.'],
 [/\bneurons?\b/i,'Neuron','One unit: multiply inputs by weights, add a bias, apply a non-linear function.','inputs [0.5, −1], weights [0.8, 0.2], bias 0.1\nz = 0.5·0.8 + (−1)·0.2 + 0.1 = 0.4 − 0.2 + 0.1 = 0.3\noutput = tanh(0.3) = 0.291'],
 [/\btanh\b/,'tanh','A non-linear activation function that squashes any number into −1…1. Without non-linearities, stacked layers collapse into one.','tanh(0) = 0, tanh(0.3) = 0.291, tanh(1) = 0.762, tanh(3) = 0.995 — big inputs saturate near ±1.'],
@@ -1494,7 +1565,7 @@ const GLOSS=[
 [/\bharness\b/i,'Harness','The code around the model that runs the agent loop: tools, context management, permissions, retries.','Claude Code is a harness around Claude.'],
 [/\bSDK\b/,'SDK','Software development kit: a library for calling a service or building on a platform from your code.',''],
 ];
-function glossify(){const skip='code,pre,button,select,option,label,a,.tok,.tag,h1,h2,h3,script,style,[data-tip],.flow,.concept,table,canvas,#tip,#anote,#mstats,#istat,#pstat,#aInfo,#fOut,#fbars,#tokbars,#vbars,#mbars,#icells,#gen,#cOut,.fwnote,#tipcov';let n=0;
+function glossify(){const skip='svg,code,pre,button,select,option,label,a,.tok,.tag,h1,h2,h3,script,style,[data-tip],.flow,.concept,table,canvas,#tip,#anote,#mstats,#istat,#pstat,#aInfo,#fOut,#fbars,#tokbars,#vbars,#mbars,#icells,#gen,#cOut,.fwnote,#tipcov';let n=0;
   $$('main section').forEach(sec=>{const used=new Set(),w=document.createTreeWalker(sec,NodeFilter.SHOW_TEXT,{acceptNode:t=>!t.nodeValue.trim()||t.parentElement.closest(skip)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}),texts=[];
     while(w.nextNode())texts.push(w.currentNode);
     texts.forEach(t=>{for(;;){let best=null;GLOSS.forEach((g,i)=>{if(used.has(g[1])||(g[4]&&!g[4].includes(sec.id)))return;const m=g[0].exec(t.nodeValue);if(m&&(!best||m.index<best.m.index||(m.index===best.m.index&&m[0].length>best.m[0].length)))best={m,g}});
@@ -1539,6 +1610,12 @@ const TIPS={
 '#mK':'How many experts each token is sent to. More experts per token means more compute per token.',
 '#mB':'Strength of the load-balancing pressure. 0% lets the router keep favouring its popular experts; 100% removes that bias.',
 '#mNew':'Route a fresh random batch of 64 tokens with the same settings.',
+'#fz':'What one hidden unit gets from the W branch for this token. Drag below 0 to see ReLU go flat while Swish and GELU still let a little through.',
+'#fv':'What the same unit gets from the V branch. The Swish output is multiplied by it: near 0 shuts the unit off, negative flips its sign.',
+'#fd':'Width of the model (d_model). Changes the parameter counts on the right; the ratios stay the same.',
+'#fplot':'ReLU (dashed), GELU and Swish over the input xW. Dots mark the current input.',
+'#fdiag':'Left: the classic FFN, two matrices with ReLU between. Right: SwiGLU, with a second branch V that gates the Swish output element by element, then W₂.',
+'#ffbars':'Feed-forward parameters in one layer. Adding V costs 1.5×, unless the hidden width shrinks to ⅔.',
 '#mbars':'Tokens each expert received. Red = overloaded (over 1.5× fair share), grey = starved (under 0.5×).',
 '#iP':'Prompt length. All of it is processed in one parallel prefill pass. Changing it restarts the run.',
 '#iO':'How many tokens to generate, one per decode step. Changing it restarts the run.',

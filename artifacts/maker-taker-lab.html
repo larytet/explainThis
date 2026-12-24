@@ -1,0 +1,800 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Maker Taker Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout concept: an arcade cabinet. The playfield is the order book as a block ladder; every control and number sits in a narrow rail beside it. */
+:root{
+  --bg:#ECEFEC; --panel:#FFFFFF; --stage:#F7F9F7; --stripe:rgba(20,32,27,.035); --line:#D0D8D3; --fg:#14201B; --muted:#5A6A63;
+  --accent:#2457D6; --maker:#2457D6; --maker-soft:rgba(36,87,214,.13); --taker:#B05A06; --taker-soft:rgba(176,90,6,.16);
+  --bid:#2C7A58; --ask:#B04338; --crowdb:#A9D3BD; --crowda:#EBB4AB; --bot1:#7B66C2; --bot2:#2F9A9C; --bot3:#C0782E;
+  --coin:#D9A400; --whale:#C2255C; --good:#1E7A4B; --bad:#B3362B;
+  --tipbg:#14201B; --tipfg:#F1F5F3; --shadow:0 8px 28px rgba(20,32,27,.2);
+  --f-head:"Space Grotesk",system-ui,sans-serif; --f-body:"Inter",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D1311; --panel:#151F1B; --stage:#101815; --stripe:rgba(255,255,255,.03); --line:#2A3832; --fg:#E6EEE9; --muted:#95A79F;
+  --accent:#6C93FF; --maker:#7FA2FF; --maker-soft:rgba(108,147,255,.18); --taker:#F0A24A; --taker-soft:rgba(240,162,74,.18);
+  --bid:#5CC596; --ask:#F0877B; --crowdb:#25503F; --crowda:#5C2F2A; --bot1:#9C89E0; --bot2:#4FC0C2; --bot3:#E09A52;
+  --coin:#F2C230; --whale:#F2518B; --good:#5CC596; --bad:#F0877B;
+  --tipbg:#E6EEE9; --tipfg:#14201B; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D1311; --panel:#151F1B; --stage:#101815; --stripe:rgba(255,255,255,.03); --line:#2A3832; --fg:#E6EEE9; --muted:#95A79F;
+  --accent:#6C93FF; --maker:#7FA2FF; --maker-soft:rgba(108,147,255,.18); --taker:#F0A24A; --taker-soft:rgba(240,162,74,.18);
+  --bid:#5CC596; --ask:#F0877B; --crowdb:#25503F; --crowda:#5C2F2A; --bot1:#9C89E0; --bot2:#4FC0C2; --bot3:#E09A52;
+  --coin:#F2C230; --whale:#F2518B; --good:#5CC596; --bad:#F0877B;
+  --tipbg:#E6EEE9; --tipfg:#14201B; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 24px}
+h1,h2{font-family:var(--f-head);margin:0;text-wrap:balance}
+h1{font-size:22px;letter-spacing:-.01em}
+p{margin:0}
+.app{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
+.top p{color:var(--muted)}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+@media (max-width:960px){.game{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.venue{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}
+.venue .nm{font:600 17px var(--f-head)}
+.venue .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px}
+.chip{display:inline-flex;gap:7px;align-items:baseline;border-radius:7px;padding:3px 9px;font-size:12px;border:1px solid var(--line);cursor:help}
+.chip b{font:700 13px var(--f-mono)}
+.chip.ok{background:var(--maker-soft);border-color:var(--maker)} .chip.ok b{color:var(--maker)}
+.chip.no{background:var(--taker-soft);border-color:var(--taker)} .chip.no b{color:var(--taker)}
+.timer{margin-left:auto;display:flex;align-items:center;gap:8px;font:500 12.5px var(--f-mono);color:var(--muted)}
+.tbar{width:120px;height:7px;border-radius:4px;background:var(--bg);overflow:hidden}
+.tbar>div{height:100%;background:var(--accent);width:0}
+.blurb{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.cvwrap{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--stage)}
+canvas#cv{display:block;width:100%;height:clamp(430px,calc(100vh - 340px),620px);touch-action:manipulation}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,16,13,.55);padding:16px}
+.ov[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;max-width:520px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;max-height:100%;overflow:auto}
+.card ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.card h2{font-size:20px}
+kbd{font:600 11px var(--f-mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--bg)}
+.hint{margin-top:8px;min-height:40px;padding:8px 10px;border-radius:8px;background:var(--bg);font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}
+.controls .grp{display:flex;gap:4px;align-items:center}
+.controls .lbl{font-size:12px;color:var(--muted);margin-right:2px}
+button.btn,button.szb,button.actb{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer;font-weight:500}
+button.btn:hover,button.szb:hover,button.actb:hover{border-color:var(--accent)}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:9px 16px;align-self:flex-start}
+:root[data-theme="dark"] button.btn.primary{color:#0D1311}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.btn.primary{color:#0D1311}}
+button.szb[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] button.szb[aria-pressed=true]{color:#0D1311}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.szb[aria-pressed=true]{color:#0D1311}}
+button.actb.mk{border-color:var(--maker)} button.actb.tk{border-color:var(--taker)}
+button.actb kbd{margin-left:5px}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rail{display:flex;flex-direction:column;gap:12px}
+.rail h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-family:var(--f-body);font-weight:600;margin-bottom:6px}
+.big{font:700 34px var(--f-mono);font-variant-numeric:tabular-nums;line-height:1.1}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.rows{display:flex;flex-direction:column;gap:3px;font-size:13px}
+.rows>div{display:flex;justify-content:space-between;gap:8px;cursor:help}
+.rows b,.rows span.v{font:600 13px var(--f-mono);font-variant-numeric:tabular-nums}
+.invwrap{display:flex;gap:12px;align-items:stretch}
+canvas#inv{width:78px;height:190px;flex:none}
+.lb{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.lbr{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 7px;border-radius:6px;background:var(--bg);font-size:13px;cursor:help}
+.lbr.you{background:var(--maker-soft);font-weight:600}
+.lbr.bust{opacity:.55;text-decoration:line-through}
+.lbr b{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.note{font-size:12.5px;color:var(--muted)}
+.st{border-collapse:collapse;width:100%;font-size:14px}
+.st td{padding:5px 0;border-bottom:1px solid var(--line);cursor:help}
+.st td:last-child{text-align:right;font:600 14px var(--f-mono)}
+.sum .k{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+#log div{font-size:12.5px;color:var(--muted);padding:2px 0}
+#tip{position:fixed;z-index:50;max-width:340px;background:var(--tipbg);color:var(--tipfg);padding:10px 12px;border-radius:8px;box-shadow:var(--shadow);font-size:12.5px;line-height:1.5;pointer-events:none;display:none}
+#tip b{font-weight:600} #tip .h{font-family:var(--f-head);font-size:13.5px;display:block;margin-bottom:4px}
+.pn{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500}
+.pn input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;max-width:280px}
+.bd{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.bd li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;padding:3px 7px;border-radius:6px;background:var(--bg);align-items:center}
+.bd li.me{background:var(--maker-soft);font-weight:600}
+.bd li b{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.bd li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+
+<div class="app">
+  <header class="top">
+    <h1>Maker Taker Lab</h1>
+    <p>You run the quotes. Earn the spread from the traders, dodge the whales, and use whichever side of the fee sheet pays.</p>
+  </header>
+  <div class="game">
+    <section class="panel">
+      <div class="venue">
+        <span class="nm" id="v-name"></span><span class="tag" id="v-tag"></span>
+        <span class="chip" id="chip-m" data-tip="<span class='h'>Maker (resting) rate</span>What the venue pays or charges per share when an order of yours rests in the book and somebody else trades against it. Positive: you collect it. Negative: you pay it."></span>
+        <span class="chip" id="chip-t" data-tip="<span class='h'>Taker (taking) rate</span>What the venue pays or charges per share when your order trades immediately against resting orders. Negative: you pay it. Positive (inverted venues): you collect it."></span>
+        <span class="timer"><span id="round"></span><span class="tbar"><div id="timebar"></div></span><span id="time"></span></span>
+      </div>
+      <p class="blurb" id="v-blurb"></p>
+      <div class="cvwrap"><canvas id="cv" aria-label="Order book playfield"></canvas><div class="ov" id="ov"></div></div>
+      <div class="hint" id="hint"></div>
+      <div class="controls">
+        <div class="grp"><span class="lbl">Size</span>
+          <button class="szb" data-n="100" aria-pressed="true" type="button" data-tip="Order size. 100 shares is one block. Hotkey 1.">100</button>
+          <button class="szb" data-n="200" aria-pressed="false" type="button" data-tip="200 shares, two blocks. Earns twice as much per fill and loses twice as much when a whale catches you. Hotkey 2.">200</button>
+          <button class="szb" data-n="300" aria-pressed="false" type="button" data-tip="300 shares, three blocks. Hotkey 3.">300</button></div>
+        <div class="grp">
+          <button class="actb mk" data-k="Z" type="button" data-tip="<span class='h'>Join the best bid (maker)</span>Rests a buy at the current best bid, behind everyone already there. You earn if a seller trades into it.">Bid at touch<kbd>Z</kbd></button>
+          <button class="actb mk" data-k="X" type="button" data-tip="<span class='h'>Join the best ask (maker)</span>Rests a sell at the current best ask, behind everyone already there.">Ask at touch<kbd>X</kbd></button>
+          <button class="actb tk" data-k="B" type="button" data-tip="<span class='h'>Buy now (taker)</span>Lifts the best ask immediately. You pay the spread and the taker fee, but the fill is certain.">Buy now<kbd>B</kbd></button>
+          <button class="actb tk" data-k="N" type="button" data-tip="<span class='h'>Sell now (taker)</span>Hits the best bid immediately. You pay the spread and the taker fee, but the fill is certain.">Sell now<kbd>N</kbd></button>
+          <button class="actb" data-k="C" type="button" data-tip="<span class='h'>Cancel all</span>Pulls every quote you have in the book. Right-click the ladder does the same.">Cancel all<kbd>C</kbd></button>
+          <button class="btn" id="pause" type="button" data-tip="Pause the game. Hotkey: space.">Pause</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="rail">
+      <section class="panel">
+        <h2>Round P&amp;L</h2>
+        <div class="big" id="pnl">$0.00</div>
+        <div class="rows" style="margin-top:8px">
+          <div data-tip="<span class='h'>Spread captured</span>Sum of (mid price − fill price) for buys and (fill price − mid) for sells, at the moment of each fill. Resting orders usually earn it. Crossing the spread pays it."><span>Spread captured</span><span class="v" id="p-edge"></span></div>
+          <div data-tip="<span class='h'>Venue fees and rebates</span>Maker rebates minus taker fees, using the rates on the banner. On an inverted venue these flip sign."><span>Fees and rebates</span><span class="v" id="p-fee"></span></div>
+          <div data-tip="<span class='h'>Price moves on inventory</span>What the shares you are holding gained or lost as the price moved. This is where whales hurt you: you sold just before the price rose."><span>Price moves on inventory</span><span class="v" id="p-price"></span></div>
+          <div data-tip="Sum of all finished rounds plus the current one."><span>Total</span><span class="v" id="total"></span></div>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Inventory stack</h2>
+        <div class="invwrap">
+          <canvas id="inv" data-tip="<span class='h'>Inventory stack</span>Each block is 100 shares you hold. Blue stacks up when you are long, orange hangs down when you are short. When the stack is full (800 shares) you cannot add to that side. Inventory is the market maker's risk."></canvas>
+          <div class="lb" style="justify-content:center;gap:6px"><div class="big" style="font-size:22px" id="inv-n"></div><div class="note" id="stat"></div></div>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Market makers this round</h2>
+        <div class="lb" id="lb"></div>
+        <p class="note" style="margin-top:8px">Slower makers blown up so far: <b id="busts">0</b></p>
+        <div id="log" style="margin-top:4px"></div>
+      </section>
+      <section class="panel">
+        <h2>Top scores <button class="btn" id="switch" type="button" style="float:right;padding:2px 8px;font-size:12px;text-transform:none;letter-spacing:0" data-tip="<span class='h'>Switch player</span>Starts a fresh game under a different name. Each player keeps their own best round.">Switch player</button></h2>
+        <ol class="bd" id="board"></ol>
+        <p class="note" id="boardnote" style="margin-top:8px"></p>
+      </section>
+    </aside>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+'use strict';
+/* ================= Market Maker game engine (no DOM) ================= */
+const VEN=[
+ {id:'nyse',name:'NYSE',maker:0.15,taker:-0.30,q:1,flow:1,bots:3,tag:'Classic maker-taker',
+  blurb:'Resting pays 0.15¢ a share and taking costs 0.30¢. Be a maker. Take only when a whale gives you a big edge.'},
+ {id:'byx',name:'Cboe BYX (inverted)',maker:-0.20,taker:0.15,q:0.5,flow:1.4,bots:2,tag:'Inverted',
+  blurb:'Resting costs you 0.20¢ a share and taking pays you 0.15¢. Quotes earn less here, so taking to dodge or front-run a whale is cheap.'},
+ {id:'nasdaq',name:'Nasdaq (top tier)',maker:0.32,taker:-0.30,q:1,flow:1,bots:3,tag:'Big rebate',
+  blurb:'A 0.32¢ rebate for resting. Quote both sides and stay out of the whale\'s way.'},
+ {id:'iex',name:'IEX-style',maker:0,taker:-0.09,q:0.8,flow:0.9,bots:2,tag:'No rebate',
+  blurb:'No rebate for resting and only 0.09¢ to take. The spread is your whole income, so taking is cheap but pointless without an edge.'}
+];
+const LIM=800,ROUND=40,SPEEDS=Array.from({length:15},(_,i)=>Math.round((0.3+0.05*i)*100)/100),BUST=-500,TELE=1.8,BOTCAP=300;
+const G={phase:'intro',paused:false,sz:100,seed:11};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=()=>G.rnd();
+const expo=rate=>-Math.log(1-R())/rate;
+const lvN=l=>{let n=0;for(const e of l.q)n+=e.n;return n};
+const bestBid=()=>G.bids[0].p,bestAsk=()=>G.asks[0].p,midC=()=>(G.bids[0].p+G.asks[0].p)/2;
+const money=c=>(c<0?'-':'+')+'$'+Math.abs(c/100).toFixed(2);
+
+function crowdN(){return Math.max(100,Math.round(G.V.q*(100+R()*350)/100)*100)}
+function mkLevel(p){return {p,q:[{w:'c',n:crowdN()}]}}
+function newBook(){G.bids=[];G.asks=[];for(let i=0;i<14;i++){G.bids.push(mkLevel(5000-i));G.asks.push(mkLevel(5001+i))}}
+function ensureDepth(){
+  while(G.bids.length<14)G.bids.push(mkLevel(G.bids[G.bids.length-1].p-1));
+  while(G.asks.length<14)G.asks.push(mkLevel(G.asks[G.asks.length-1].p+1));
+}
+function getLevel(side,p,create){
+  const arr=side==='B'?G.bids:G.asks;let l=arr.find(x=>x.p===p);
+  if(!l&&create){l={p,q:[]};arr.push(l);arr.sort((a,b)=>side==='B'?b.p-a.p:a.p-b.p)}
+  return l;
+}
+function addEntry(side,p,e){
+  const l=getLevel(side,p,true);const last=l.q[l.q.length-1];
+  if(e.w==='c'&&last&&last.w==='c'){last.n+=e.n;return last}
+  e.side=side;e.p=p;e.alive=true;l.q.push(e);return e;
+}
+function dropEntry(e){
+  const arr=e.side==='B'?G.bids:G.asks;const l=arr.find(x=>x.p===e.p);
+  if(l){const i=l.q.indexOf(e);if(i>=0)l.q.splice(i,1);if(!l.q.length&&arr.length>1)arr.splice(arr.indexOf(l),1)}
+  e.alive=false;
+}
+function pop(side,p,text,cls){G.pops.push({side,p,text,cls,t:G.t})}
+
+/* ---- bots ---- */
+const BOTNAMES='ABCDEFGHJK';
+function newBot(){const n=G.botSeq++;return {id:'b'+n,name:'SlowMM-'+BOTNAMES[n%BOTNAMES.length],ci:n%3,inv:0,cash:0,fee:0,o:{B:null,S:null},next:0.3,hold:{B:0,S:0},cancelAt:null,state:'live',rejoin:0,fills:0}}
+const botPnl=b=>b.cash+b.inv*midC()+b.fee;
+function botFill(b,side,p,q){const sg=side==='B'?1:-1;b.inv+=sg*q;b.cash-=sg*p*q;b.fee+=G.V.maker*q;b.fills++}
+function botThink(b){
+  b.next=G.t+0.35+R()*0.65;
+  if(b.cancelAt!=null&&G.t>=b.cancelAt){const s=b.cancelSide;if(b.o[s]){dropEntry(b.o[s]);b.o[s]=null}b.hold[s]=G.t+3;b.cancelAt=null}
+  for(const s of ['B','S']){
+    let o=b.o[s];if(o&&!o.alive)o=b.o[s]=null;
+    const full=s==='B'?b.inv>=BOTCAP:b.inv<=-BOTCAP;const tp=s==='B'?bestBid():bestAsk();
+    if(full||G.t<b.hold[s]){if(o){dropEntry(o);b.o[s]=null}continue}
+    if(o&&o.p!==tp){dropEntry(o);o=b.o[s]=null}
+    if(!o)b.o[s]=addEntry(s,tp,{w:b.id,n:100,bot:b});
+  }
+}
+function bustBot(b){
+  for(const s of ['B','S'])if(b.o[s]){dropEntry(b.o[s]);b.o[s]=null}
+  b.cash+=b.inv*midC();b.inv=0;b.state='bust';b.rejoin=G.t+4;G.botBust++;
+  G.log.unshift('SlowMM-'+b.name.slice(-1)+' blew its capital and left the market.');
+}
+
+/* ---- matching ---- */
+function consume(aggSide,qty,who,limit){
+  const book=aggSide==='B'?G.asks:G.bids;let taken=0;
+  while(qty>0&&book.length){
+    const lv=book[0];
+    if(limit!=null&&(aggSide==='B'?lv.p>limit:lv.p<limit))break;
+    G.impacts.push({side:aggSide==='B'?'S':'B',p:lv.p,t:G.t});
+    while(qty>0&&lv.q.length){
+      const e=lv.q[0];
+      if(e.w==='Y'&&who==='Y'){lv.q.shift();e.alive=false;G.you.orders=G.you.orders.filter(o=>o!==e);pop(e.side,e.p,'self-trade stop','info');continue}
+      const q=Math.min(qty,e.n);e.n-=q;qty-=q;taken+=q;
+      if(e.w==='Y')youFill(e.side,lv.p,q,'maker',who);
+      else if(e.bot)botFill(e.bot,e.side,lv.p,q);
+      if(who==='Y')youFill(aggSide,lv.p,q,'taker');
+      if(e.n<=0){lv.q.shift();e.alive=false;if(e.w==='Y')G.you.orders=G.you.orders.filter(o=>o!==e)}
+    }
+    if(!lv.q.length)book.shift();
+  }
+  ensureDepth();
+  return taken;
+}
+function youFill(side,p,q,role,by){
+  const Y=G.you,mid=midC(),sg=side==='B'?1:-1;
+  Y.inv+=sg*q;Y.cash-=sg*p*q;
+  const rate=role==='maker'?G.V.maker:G.V.taker,fee=rate*q,edge=(mid-p)*sg*q;
+  Y.fee+=fee;Y.edge+=edge;
+  if(role==='maker'){Y.nM++;Y.shM+=q;if(by==='R')Y.served++}else{Y.nT++;Y.shT+=q}
+  const net=edge+fee;
+  pop(side,p,(role==='maker'?'MAKER ':'TAKER ')+money(net),net>=0?'good':'bad');
+  G.pend.push({t:G.t+1,kind:'mk',side,p,q,role});
+}
+const pnlYou=()=>G.you.cash+G.you.inv*midC()+G.you.fee;
+
+/* ---- player actions ---- */
+function placeOrder(side,p,n){
+  if(G.phase!=='play'||G.paused)return {ok:false,why:'paused'};
+  const Y=G.you,ba=bestAsk(),bb=bestBid();
+  const marketable=side==='B'?p>=ba:p<=bb;
+  if(marketable){
+    const after=side==='B'?Y.inv+n:Y.inv-n;
+    if(Math.abs(after)>LIM&&Math.abs(after)>Math.abs(Y.inv)){pop(side,p,'STACK FULL','bad');return {ok:false,why:'limit'}}
+    consume(side,n,'Y',p);return {ok:true,role:'taker'};
+  }
+  const work=Y.orders.reduce((s,o)=>o.side===side?s+o.n:s,0);
+  const exp=side==='B'?Y.inv+work+n:-Y.inv+work+n;
+  if(exp>LIM){pop(side,p,'STACK FULL','bad');return {ok:false,why:'limit'}}
+  if(Y.orders.filter(o=>o.side===side).length>=3){pop(side,p,'max 3 per side','bad');return {ok:false,why:'count'}}
+  const e=addEntry(side,p,{w:'Y',n});Y.orders.push(e);return {ok:true,role:'maker',entry:e};
+}
+function cancelOrder(e){if(!e.alive)return;dropEntry(e);G.you.orders=G.you.orders.filter(o=>o!==e)}
+function cancelAll(side){for(const o of G.you.orders.slice())if(!side||o.side===side)cancelOrder(o)}
+
+/* ---- world ---- */
+function spawnRetail(){
+  const side=R()<0.5?'B':'S';const n=R()<0.3?200:100;
+  G.tokens.push({kind:'retail',side,n,age:0,dur:0.55});
+}
+function spawnWhale(){
+  const side=R()<0.5?'B':'S';const J=3+Math.floor(R()*2);
+  const book=side==='B'?G.asks:G.bids;let n=0;for(let i=0;i<J&&i<book.length;i++)n+=lvN(book[i]);
+  n=Math.max(600,Math.round(n/100)*100);
+  const tok={kind:'whale',side,n,J,age:0,dur:TELE};G.tokens.push(tok);G.whale=tok;
+  const exposed=side==='B'?'S':'B';
+  for(const b of G.bots)if(b.state==='live'&&R()<0.15){b.cancelAt=G.t+0.7+R()*1.1;b.cancelSide=exposed}
+}
+function arrive(tok){
+  if(tok.kind==='retail')consume(tok.side,tok.n,'R');
+  else{
+    const before=pnlYou();
+    const bk=tok.side==='B'?bestAsk():bestBid();
+    consume(tok.side,1e6,'W',tok.side==='B'?bk+tok.J-1:bk-tok.J+1);
+    G.drift=tok.side==='B'?1:-1;G.driftT=2.5;G.whale=null;
+    G.pend.push({t:G.t+1.5,kind:'whale',before});
+  }
+}
+function crowdEvent(){
+  const spr=bestAsk()-bestBid();
+  const w=[0.42,0.38,spr>1?0.9:0.03];const tot=w[0]+w[1]+w[2];let r=R()*tot,kind=0;
+  while(kind<2&&r>w[kind]){r-=w[kind];kind++}
+  const dirBuy=G.driftT>0?(R()<0.85?G.drift>0:G.drift<0):R()<0.5; // true => bid side
+  const side=dirBuy?'B':'S';const arr=dirBuy?G.bids:G.asks;
+  if(kind===0){
+    const k=Math.min(7,Math.floor(-Math.log(1-R())*1.6));const p=dirBuy?bestBid()-k:bestAsk()+k;
+    addEntry(side,p,{w:'c',n:100*(1+Math.floor(R()*3))});
+  }else if(kind===1){
+    const k=Math.min(7,Math.floor(-Math.log(1-R())*1.6));const lv=arr[Math.min(k,arr.length-1)];
+    const idx=[];lv.q.forEach((e,i)=>{if(e.w==='c')idx.push(i)});
+    if(idx.length){const i=idx[Math.floor(R()*idx.length)];const e=lv.q[i];e.n-=100;if(e.n<=0)lv.q.splice(i,1);if(!lv.q.length&&arr.length>1)arr.splice(arr.indexOf(lv),1)}
+  }else if(spr>1){
+    const p=dirBuy?bestBid()+1:bestAsk()-1;
+    addEntry(side,p,{w:'c',n:100*(1+Math.floor(R()*2))});
+  }
+  ensureDepth();
+}
+
+function nextRound(){
+  G.roundNo=(G.roundNo||0)+1;G.venueIdx=((G.venueIdx==null?-1:G.venueIdx)+1)%VEN.length;G.V=VEN[G.venueIdx];
+  G.speed=SPEEDS[Math.min(G.roundNo-1,SPEEDS.length-1)];G.len=ROUND*G.speed;
+  G.t=0;G.tokens=[];G.pops=[];G.impacts=[];G.pend=[];G.drift=0;G.driftT=0;G.whale=null;G.whaleT=4.5;G.retailT=0.4;G.crowdT=0.1;
+  G.log=G.log||[];newBook();
+  G.you={inv:0,cash:0,fee:0,edge:0,orders:[],nM:0,nT:0,shM:0,shT:0,mkM:[0,0],mkT:[0,0],whale:{dodged:0,hit:0,rode:0},served:0};
+  G.bots=(G.bots||[]).filter(b=>b.state!=='bust');
+  while(G.bots.length<G.V.bots)G.bots.push(newBot());
+  while(G.bots.length>G.V.bots)G.bots.pop();
+  for(const b of G.bots){b.inv=0;b.cash=0;b.fee=0;b.o={B:null,S:null};b.next=0.3+R()*0.5;b.hold={B:0,S:0};b.cancelAt=null}
+  for(const b of G.bots)botThink(b);
+  G.phase='play';
+}
+function initGame(seed){
+  G.seed=seed||G.seed;G.rnd=mulberry32(G.seed);G.hintShown=false;G.hintOpen=false;G.roundNo=0;G.venueIdx=null;G.total=0;G.best=null;G.botSeq=0;G.bots=[];G.botBust=0;G.log=[];G.history=[];
+  nextRound();G.phase='intro';
+}
+function endRound(){
+  const Y=G.you,mid=midC();cancelAll();
+  Y.cash+=Y.inv*mid;Y.inv=0;
+  const net=Y.cash+Y.fee;
+  G.summary={no:G.roundNo,venue:G.V,net,edge:Y.edge,fee:Y.fee,price:net-Y.edge-Y.fee,nM:Y.nM,nT:Y.nT,shM:Y.shM,shT:Y.shT,whale:Y.whale,served:Y.served,
+    mkM:Y.mkM[1]?Y.mkM[0]/Y.mkM[1]:null,mkT:Y.mkT[1]?Y.mkT[0]/Y.mkT[1]:null,bots:G.bots.map(b=>({name:b.name,pnl:b.state==='bust'?null:botPnl(b)})),bust:G.botBust};
+  G.total+=net;if(G.best==null||net>G.best)G.best=net;G.history.push(net);
+  G.phase='summary';
+}
+function step(dt){
+  if(G.phase!=='play'||G.paused)return;
+  dt*=G.speed;G.t+=dt;
+  G.retailT-=dt;while(G.retailT<=0){spawnRetail();G.retailT+=expo(3.2*G.V.flow)}
+  G.crowdT-=dt;while(G.crowdT<=0){crowdEvent();G.crowdT+=expo(11)}
+  G.whaleT-=dt;if(G.whaleT<=0&&G.t<G.len-TELE-0.5){spawnWhale();G.whaleT=8+R()*6}
+  if(G.driftT>0)G.driftT-=dt;
+  for(const tk of G.tokens.slice()){tk.age+=dt;if(tk.age>=tk.dur){G.tokens.splice(G.tokens.indexOf(tk),1);arrive(tk)}}
+  for(const b of G.bots){
+    if(b.state==='bust'){if(G.t>=b.rejoin){const nb=newBot();Object.assign(b,nb);G.log.unshift(b.name+' joined the market.')}continue}
+    if(G.t>=b.next)botThink(b);
+    if(botPnl(b)<BUST)bustBot(b);
+  }
+  for(let i=0;i<G.pend.length;){
+    const p=G.pend[i];
+    if(G.t<p.t){i++;continue}
+    G.pend.splice(i,1);
+    if(p.kind==='mk'){
+      const m=(p.side==='B'?1:-1)*(midC()-p.p);const arr=p.role==='maker'?G.you.mkM:G.you.mkT;arr[0]+=m*p.q;arr[1]+=p.q;
+      if(m*p.q<=-80)pop(p.side,p.p,'picked off '+money(m*p.q),'bad');
+    }else{
+      const d=pnlYou()-p.before;
+      if(d<-30)G.you.whale.hit++;else if(d>30)G.you.whale.rode++;else G.you.whale.dodged++;
+    }
+  }
+  if(G.pops.length>40)G.pops.splice(0,G.pops.length-40);
+  if(G.impacts.length>40)G.impacts.splice(0,G.impacts.length-40);
+  if(G.log.length>6)G.log.length=6;
+  if(G.t>=G.len)endRound();
+}
+
+</script>
+<script>
+'use strict';
+/* ================= UI: canvas playfield + HUD ================= */
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),g=cv.getContext('2d');
+const L={rows:17,top:72,viewTop:5008};
+const mouse={x:0,y:0,in:false};
+let css=null,cssAt=-1;
+const col=n=>(css||(css=getComputedStyle(document.documentElement))).getPropertyValue(n).trim();
+const px=p=>(p/100).toFixed(2);
+const sh=n=>Math.round(n).toLocaleString('en-US');
+const dollars=c=>(c<0?'-':'')+'$'+Math.abs(c/100).toFixed(2);
+const sgnCls=c=>c>0.5?'pos':c<-0.5?'neg':'';
+
+function layout(){
+  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return false;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  g.setTransform(dpr,0,0,dpr,0,0);
+  L.W=w;L.H=h;L.rowH=Math.max(16,Math.floor((h-L.top-8)/L.rows));L.pc=Math.max(70,Math.min(100,w*0.15));L.cx=w/2;
+  L.side=w/2-L.pc/2-8;L.bs=Math.max(10,Math.min(24,L.rowH-4));L.gap=2;L.maxBlocks=Math.max(3,Math.floor((L.side-30)/(L.bs+L.gap)));
+  return true;
+}
+const rowY=p=>L.top+(L.viewTop-p)*L.rowH;
+const blockX=(side,i)=>side==='B'?L.cx-L.pc/2-4-(i+1)*(L.bs+L.gap)+L.gap:L.cx+L.pc/2+4+i*(L.bs+L.gap);
+const botColor=b=>col('--bot'+(b.ci+1));
+
+function blk(x,y,s,fill,kind,letter){
+  g.fillStyle=fill;g.fillRect(x,y,s,s);
+  g.fillStyle='rgba(255,255,255,.30)';g.fillRect(x,y,s,2);g.fillRect(x,y,2,s);
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(x,y+s-2,s,2);g.fillRect(x+s-2,y,2,s);
+  if(kind==='you'){
+    g.save();g.beginPath();g.rect(x,y,s,s);g.clip();g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=2;
+    for(let k=-s;k<s*2;k+=7){g.beginPath();g.moveTo(x+k,y+s);g.lineTo(x+k+s,y);g.stroke()}g.restore();
+  }
+  if(letter&&s>=16){g.fillStyle='rgba(255,255,255,.95)';g.font='700 '+Math.floor(s*0.55)+'px '+col('--f-mono');g.textAlign='center';g.textBaseline='middle';g.fillText(letter,x+s/2,y+s/2+1)}
+}
+
+let hits=[];
+function drawSide(side){
+  const arr=side==='B'?G.bids:G.asks;
+  const cC=side==='B'?col('--crowdb'):col('--crowda');
+  for(const lv of arr){
+    const y=rowY(lv.p);if(y<L.top-L.rowH||y>L.H)continue;
+    const by=y+(L.rowH-L.bs)/2;let idx=0;
+    for(const e of lv.q){
+      const nb=Math.max(1,Math.ceil(e.n/100)),start=idx;
+      const color=e.w==='c'?cC:e.w==='Y'?col('--accent'):botColor(e.bot);
+      const letter=e.w==='Y'?'Y':e.bot?e.bot.name.slice(-1):'';
+      for(let k=0;k<nb;k++){if(idx<L.maxBlocks)blk(blockX(side,idx),by,L.bs,color,e.w==='Y'?'you':'',letter);idx++}
+      if(e.w!=='c'&&start<L.maxBlocks){
+        const last=Math.min(idx,L.maxBlocks)-1,xa=blockX(side,start),xb=blockX(side,last);
+        hits.push({kind:e.w==='Y'?'own':'bot',e,x:Math.min(xa,xb),y:by,w:Math.abs(xb-xa)+L.bs,h:L.bs});
+      }
+    }
+    if(idx>L.maxBlocks){g.fillStyle=col('--muted');g.font='11px '+col('--f-mono');g.textBaseline='middle';
+      if(side==='B'){g.textAlign='right';g.fillText('+'+(idx-L.maxBlocks),blockX(side,L.maxBlocks-1)-4,y+L.rowH/2)}
+      else{g.textAlign='left';g.fillText('+'+(idx-L.maxBlocks),blockX(side,L.maxBlocks-1)+L.bs+6,y+L.rowH/2)}}
+  }
+}
+function cellAt(mx,my){
+  if(my<L.top||my>L.top+L.rows*L.rowH)return null;
+  const p=Math.ceil(L.viewTop-(my-L.top)/L.rowH);
+  if(mx<L.cx-L.pc/2)return {kind:'cell',side:'B',p};
+  if(mx>L.cx+L.pc/2)return {kind:'cell',side:'S',p};
+  return null;
+}
+function hoverNow(){
+  if(!mouse.in)return null;
+  for(const h of hits)if(mouse.x>=h.x&&mouse.x<=h.x+h.w&&mouse.y>=h.y&&mouse.y<=h.y+h.h)return h;
+  return cellAt(mouse.x,mouse.y);
+}
+
+function draw(dt){
+  if(!layout())return;
+  if(!css||performance.now()-cssAt>400){css=getComputedStyle(document.documentElement);cssAt=performance.now()}
+  const mid=midC();const target=Math.round(mid)+8;L.viewTop+=(target-L.viewTop)*Math.min(1,dt*9);
+  g.clearRect(0,0,L.W,L.H);g.fillStyle=col('--stage');g.fillRect(0,0,L.W,L.H);
+  g.font='600 11px '+col('--f-body');g.textBaseline='middle';
+  g.fillStyle=col('--bid');g.textAlign='right';g.fillText('BUYERS  (bids)',L.cx-L.pc/2-8,L.top-14);
+  g.fillStyle=col('--ask');g.textAlign='left';g.fillText('SELLERS  (asks)',L.cx+L.pc/2+8,L.top-14);
+  g.fillStyle=col('--muted');g.textAlign='center';g.fillText('1 block = 100 shares',L.cx,L.top-14);
+  const bb=bestBid(),ba=bestAsk();
+  // rows
+  const p0=Math.ceil(L.viewTop)+1,p1=Math.floor(L.viewTop-L.rows)-1;
+  for(let p=p0;p>=p1;p--){
+    const y=rowY(p);if(y+L.rowH<L.top||y>L.top+L.rows*L.rowH)continue;
+    if(((p%2)+2)%2===0){g.fillStyle=col('--stripe');g.fillRect(8,y,L.W-16,L.rowH)}
+    const inSpread=p<ba&&p>bb;
+    g.fillStyle=inSpread?col('--muted'):p>=ba?col('--ask'):col('--bid');
+    g.font=(p===bb||p===ba?'600 ':'400 ')+'12.5px '+col('--f-mono');g.textAlign='center';g.textBaseline='middle';
+    g.fillText(px(p),L.cx,y+L.rowH/2+1);
+  }
+  g.strokeStyle=col('--line');g.lineWidth=1;g.beginPath();g.moveTo(L.cx-L.pc/2,L.top);g.lineTo(L.cx-L.pc/2,L.top+L.rows*L.rowH);g.moveTo(L.cx+L.pc/2,L.top);g.lineTo(L.cx+L.pc/2,L.top+L.rows*L.rowH);g.stroke();
+  // whale danger zone
+  const wh=G.whale;
+  if(wh){
+    const rows=wh.J,pulse=0.10+0.08*Math.sin(performance.now()/110);
+    const p=wh.side==='B'?ba:bb;
+    for(let i=0;i<rows;i++){const pr=wh.side==='B'?p+i:p-i;const y=rowY(pr);
+      g.fillStyle=wh.side==='B'?`rgba(210,50,90,${pulse})`:`rgba(210,50,90,${pulse})`;
+      if(wh.side==='B')g.fillRect(L.cx+L.pc/2,y,L.W/2-L.pc/2-8,L.rowH);else g.fillRect(8,y,L.W/2-L.pc/2-8,L.rowH)}
+  }
+  hits=[];drawSide('B');drawSide('S');
+  // impacts
+  for(const im of G.impacts){const a=1-(G.t-im.t)/0.4;if(a<=0)continue;const y=rowY(im.p);
+    g.fillStyle=`rgba(255,255,255,${0.35*a})`;
+    if(im.side==='S')g.fillRect(L.cx+L.pc/2,y,L.side,L.rowH);else g.fillRect(L.cx-L.pc/2-L.side,y,L.side,L.rowH)}
+  // tokens
+  for(const tk of G.tokens){
+    const u=Math.min(1,tk.age/tk.dur);
+    if(tk.kind==='retail'){
+      const x=tk.side==='B'?L.cx+L.pc/2-L.bs-6:L.cx-L.pc/2+6;  // buyer falls in the ask lane, seller in the bid lane
+      const ty=rowY(tk.side==='B'?ba:bb)+(L.rowH-L.bs)/2,n=tk.n/100,sy=8;
+      const y=sy+(ty-sy-(n-1)*(L.bs+1))*u*u;
+      for(let k=0;k<n;k++)blk(x,y+k*(L.bs+1),L.bs,col('--coin'),'',k===n-1?(tk.side==='B'?'B':'S'):'');
+    }else{
+      const nb=Math.min(L.maxBlocks,Math.ceil(tk.n/100));
+      const hitSide=tk.side==='B'?'S':'B';const ty=rowY(tk.side==='B'?ba:bb)+(L.rowH-L.bs)/2,sy=8;
+      const y=sy+(ty-sy)*u*u;
+      for(let k=0;k<nb;k++)blk(blockX(hitSide,k),y,L.bs,col('--whale'),'',k===0?'!':'');
+      g.font='700 12px '+col('--f-body');g.fillStyle=col('--whale');g.textBaseline='bottom';
+      const lbl=`WHALE ${tk.side==='B'?'BUYS':'SELLS'} ${sh(tk.n)}  to ${px(tk.side==='B'?ba+tk.J-1:bb-tk.J+1)}  in ${Math.max(0,tk.dur-tk.age).toFixed(1)}s`;
+      if(hitSide==='S'){g.textAlign='left';g.fillText(lbl,L.cx+L.pc/2+4,y-3)}else{g.textAlign='right';g.fillText(lbl,L.cx-L.pc/2-4,y-3)}
+    }
+  }
+  // hover ghost
+  const hv=(G.phase==='play'&&!G.paused)?hoverNow():null;
+  if(hv&&hv.kind==='cell'){
+    const y=rowY(hv.p);const marketable=hv.side==='B'?hv.p>=ba:hv.p<=bb;
+    g.fillStyle=marketable?col('--taker-soft'):col('--maker-soft');
+    if(hv.side==='B')g.fillRect(8,y,L.W/2-L.pc/2-8,L.rowH);else g.fillRect(L.cx+L.pc/2,y,L.W/2-L.pc/2-8,L.rowH);
+    const lv=getLevel(hv.side,hv.p,false);const ahead=lv?Math.ceil(lvN(lv)/100):0;
+    g.font='700 11px '+col('--f-mono');g.textBaseline='middle';g.fillStyle=marketable?col('--taker'):col('--maker');
+    const t=`${hv.side==='B'?'BUY':'SELL'} ${G.sz} ${marketable?'NOW: TAKER':'REST: MAKER'}`;
+    if(hv.side==='B'){g.textAlign='left';g.fillText(t,16,y+L.rowH/2+1)}else{g.textAlign='right';g.fillText(t,L.W-16,y+L.rowH/2+1)}
+    if(!marketable&&ahead<L.maxBlocks){g.globalAlpha=0.5;blk(blockX(hv.side,ahead),y+(L.rowH-L.bs)/2,L.bs,col('--accent'),'you','Y');g.globalAlpha=1}
+  }
+  // pops
+  for(const p of G.pops){
+    const age=G.t-p.t;if(age>1.7||age<0)continue;
+    const a=1-age/1.7;const y=rowY(p.p)+L.rowH/2-age*34;
+    g.globalAlpha=a;g.font='700 12.5px '+col('--f-mono');g.textBaseline='middle';
+    g.lineWidth=3;g.strokeStyle=col('--stage');g.fillStyle=p.cls==='good'?col('--good'):p.cls==='bad'?col('--bad'):col('--muted');
+    if(p.side==='B'){g.textAlign='right';const x=L.cx-L.pc/2-8-(L.maxBlocks>4?Math.min(3,L.maxBlocks)*(L.bs+2):0);g.strokeText(p.text,x,y);g.fillText(p.text,x,y)}
+    else{g.textAlign='left';const x=L.cx+L.pc/2+8+(L.maxBlocks>4?Math.min(3,L.maxBlocks)*(L.bs+2):0);g.strokeText(p.text,x,y);g.fillText(p.text,x,y)}
+    g.globalAlpha=1;
+  }
+  // header numbers
+  g.font='600 12px '+col('--f-mono');g.fillStyle=col('--fg');g.textAlign='center';g.textBaseline='middle';
+  g.fillText(`spread ${ba-bb}¢   mid ${(mid/100).toFixed(3)}`,L.cx,L.top-34);
+  if(G.paused&&G.phase==='play'){g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,0,L.W,L.H);g.fillStyle='#fff';g.font='700 28px '+col('--f-head');g.textAlign='center';g.fillText('PAUSED  (space)',L.cx,L.H/2)}
+}
+
+/* ---------- tooltips ---------- */
+const tipEl=$('#tip');let tipOwner=null;
+function showTip(html,x,y){tipEl.innerHTML=html;tipEl.style.display='block';placeTip(x,y)}
+function placeTip(x,y){const w=tipEl.offsetWidth,h=tipEl.offsetHeight;let l=x+16,t=y+18;if(l+w>innerWidth-8)l=Math.max(8,x-w-16);if(t+h>innerHeight-8)t=Math.max(8,y-h-16);tipEl.style.left=l+'px';tipEl.style.top=t+'px'}
+function hideTip(){tipEl.style.display='none';tipOwner=null}
+const rateTxt={
+  maker:v=>v>=0?`you <b>collect ${v.toFixed(2)}¢</b> per share`:`you <b>pay ${Math.abs(v).toFixed(2)}¢</b> per share to rest`,
+  taker:v=>v<0?`you <b>pay a ${Math.abs(v).toFixed(2)}¢ fee</b> per share`:`you <b>get paid ${v.toFixed(2)}¢</b> per share for taking`
+};
+function describe(h){
+  const V=G.V,n=G.sz;
+  if(h.kind==='own'){
+    const e=h.e,arr=e.side==='B'?G.bids:G.asks,lv=arr.find(l=>l.p===e.p);let ahead=0;
+    if(lv)for(const x of lv.q){if(x===e)break;ahead+=x.n}
+    return `<span class="h">Your ${e.side==='B'?'bid':'ask'}: ${sh(e.n)} sh @ ${px(e.p)}</span>${sh(ahead)} shares are ahead of you in the queue. When a trader hits this price the front of the queue fills first. You become a <b>maker</b> only when you fill. Click to cancel it.`;
+  }
+  if(h.kind==='bot'){
+    const b=h.e.bot;
+    return `<span class="h">${b.name}: a slower market maker</span>It quotes at the touch just like you but only looks at the book every half second or so, and usually misses the whale warning. It sits in the queue and takes fills ahead of you. P&amp;L this round: <b>${dollars(botPnl(b))}</b>. If it loses $5 it leaves the market.`;
+  }
+  const side=h.side,p=h.p,bb=bestBid(),ba=bestAsk();
+  const marketable=side==='B'?p>=ba:p<=bb;
+  const lv=getLevel(side,p,false),ahead=lv?lvN(lv):0;
+  if(marketable){
+    return `<span class="h">${side==='B'?'Buy':'Sell'} ${n} sh up to ${px(p)}: you are the TAKER</span>The order <b>trades immediately</b> against the ${side==='B'?'asks':'bids'} and those shares leave the book. You give up about half the spread against mid and ${rateTxt.taker(V.taker)}.<br><br>Worth it when a whale is about to move the price your way, or when the fee on this venue is small.`;
+  }
+  const dist=side==='B'?bb-p:p-ba;
+  return `<span class="h">Quote ${side==='B'?'a buy':'a sell'} of ${n} sh at ${px(p)}: you will be a MAKER</span>The order <b>rests</b> in the book behind ${sh(ahead)} shares.${dist>0?` It is ${dist} tick${dist>1?'s':''} behind the touch, so it fills only if the price moves through here.`:''} If a trader trades into it you earn about half the spread and ${rateTxt.maker(V.maker)}.<br><br>Danger: a whale on the other side sweeps through resting orders like this one.`;
+}
+document.addEventListener('mousemove',e=>{
+  const r=cv.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;
+  mouse.in=e.target===cv;
+  const t=e.target.closest&&e.target.closest('[data-tip]');
+  if(mouse.in){const h=hoverNow();if(h)showTip(describe(h),e.clientX,e.clientY);else hideTip();cv.style.cursor=h?'pointer':'default'}
+  else if(t){if(tipOwner!==t){tipOwner=t;showTip(t.dataset.tip,e.clientX,e.clientY)}else placeTip(e.clientX,e.clientY)}
+  else hideTip();
+});
+cv.addEventListener('mouseleave',()=>{mouse.in=false;hideTip()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+
+/* ---------- input ---------- */
+function act(kind){
+  if(G.phase!=='play'||G.paused)return;
+  const bb=bestBid(),ba=bestAsk(),n=G.sz;
+  if(kind==='Z'){if(!G.you.orders.some(o=>o.side==='B'&&o.p===bb))placeOrder('B',bb,n)}
+  else if(kind==='X'){if(!G.you.orders.some(o=>o.side==='S'&&o.p===ba))placeOrder('S',ba,n)}
+  else if(kind==='B')placeOrder('B',ba,n);
+  else if(kind==='N')placeOrder('S',bb,n);
+  else if(kind==='C')cancelAll();
+}
+cv.addEventListener('pointerdown',e=>{
+  if(G.phase!=='play'||G.paused)return;
+  const r=cv.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;mouse.in=true;
+  const h=hoverNow();if(!h)return;
+  if(h.kind==='own'){cancelOrder(h.e);return}
+  if(h.kind==='cell'&&e.button===0)placeOrder(h.side,h.p,G.sz);
+  hideTip();
+});
+cv.addEventListener('contextmenu',e=>{e.preventDefault();if(G.phase==='play'&&!G.paused){const h=hoverNow();if(h&&h.kind==='own')cancelOrder(h.e);else cancelAll()}});
+document.addEventListener('keydown',e=>{
+  if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(G.hintOpen){if(e.key===' '||e.key==='Enter'||e.key==='Escape'){closeHint();e.preventDefault()}return}
+  const k=e.key.toUpperCase();
+  if(['Z','X','B','N','C'].includes(k)){act(k);e.preventDefault()}
+  else if(k==='1'||k==='2'||k==='3'){setSize(100*(+k))}
+  else if(e.key===' '||e.key==='Enter'){
+    if(G.phase==='intro'){startGame()}else if(G.phase==='summary'){nextRound()}else if(e.key===' ')G.paused=!G.paused;
+    e.preventDefault();
+  }
+});
+function setSize(n){G.sz=n;for(const b of document.querySelectorAll('.szb'))b.setAttribute('aria-pressed',String(+b.dataset.n===n))}
+for(const b of document.querySelectorAll('.szb'))b.addEventListener('click',()=>setSize(+b.dataset.n));
+for(const b of document.querySelectorAll('.actb'))b.addEventListener('click',()=>act(b.dataset.k));
+$('#pause').addEventListener('click',()=>{if(G.phase==='play'&&!G.hintOpen)G.paused=!G.paused});
+
+/* ---------- HUD ---------- */
+function hintText(){
+  const Y=G.you,V=G.V;
+  if(G.whale){const w=G.whale,left=(w.dur-w.age).toFixed(1);const dir=w.side==='B';
+    return `<b class="neg">Whale ${dir?'buying':'selling'} in ${left}s.</b> Your ${dir?'asks':'bids'} will be swept and the price will jump. Cancel them (C), or ${dir?'buy now (B)':'sell now (N)'} to ride the move.`}
+  if(Math.abs(Y.inv)>=LIM*0.75)return `<b>Inventory stack is almost full.</b> Quote the side that unloads it, or cross the spread to get flat.`;
+  if(!Y.orders.length)return `Quote both sides: <b>Z</b> joins the best bid, <b>X</b> joins the best ask. Or click the ladder where you want to trade.`;
+  if(V.maker<0)return `<b>${V.name}:</b> resting costs you ${Math.abs(V.maker).toFixed(2)}¢ a share. Your spread income is smaller here, but taking pays you ${V.taker.toFixed(2)}¢.`;
+  if(V.maker===0)return `<b>${V.name}:</b> no rebate for resting. The spread is all you earn, and taking is cheap.`;
+  return `<b>${V.name}:</b> resting earns ${V.maker.toFixed(2)}¢ a share. Keep quotes at the touch and watch for whales.`;
+}
+let hudAt=0;
+function invDraw(){
+  const c=$('#inv');const dpr=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+  const k=c.getContext('2d');k.setTransform(dpr,0,0,dpr,0,0);k.clearRect(0,0,w,h);
+  const cap=LIM/100,half=h/2,bsz=Math.min(w-8,(half-6)/cap-2);const cx=(w-bsz)/2;
+  const inv=G.you.inv/100;
+  k.strokeStyle=col('--muted');k.lineWidth=1;k.setLineDash([4,4]);
+  k.beginPath();k.moveTo(0,half);k.lineTo(w,half);k.stroke();k.setLineDash([]);
+  for(let i=0;i<cap;i++){
+    const up=half-(i+1)*(bsz+2)-1,dn=half+i*(bsz+2)+2;
+    k.strokeStyle=col('--line');k.strokeRect(cx+.5,up+.5,bsz-1,bsz-1);k.strokeRect(cx+.5,dn+.5,bsz-1,bsz-1);
+    if(inv>i){k.fillStyle=col('--accent');k.fillRect(cx,up,bsz,bsz);k.fillStyle='rgba(255,255,255,.3)';k.fillRect(cx,up,bsz,2)}
+    if(-inv>i){k.fillStyle=col('--taker');k.fillRect(cx,dn,bsz,bsz);k.fillStyle='rgba(255,255,255,.3)';k.fillRect(cx,dn,bsz,2)}
+  }
+  k.fillStyle=col('--muted');k.font='10px '+col('--f-mono');k.textAlign='left';k.textBaseline='top';k.fillText('LONG',2,2);k.textBaseline='bottom';k.fillText('SHORT',2,h-2);
+}
+function hud(){
+  const now=performance.now();if(now-hudAt<90)return;hudAt=now;
+  const V=G.V,Y=G.you;
+  $('#v-name').textContent=V.name;$('#v-tag').textContent=V.tag+(G.speed<1?' · '+Math.round(G.speed*100)+'% speed':'');
+  const mk=$('#chip-m'),tk=$('#chip-t');
+  mk.innerHTML=`<span>RESTING pays</span><b>${V.maker>=0?'+':''}${V.maker.toFixed(2)}¢</b>`;mk.className='chip '+(V.maker>=0?'ok':'no');
+  tk.innerHTML=`<span>TAKING pays</span><b>${V.taker>=0?'+':''}${V.taker.toFixed(2)}¢</b>`;tk.className='chip '+(V.taker>=0?'ok':'no');
+  $('#v-blurb').textContent=V.blurb;
+  const frac=G.phase==='play'?Math.min(1,G.t/G.len):G.phase==='summary'?1:0;
+  $('#timebar').style.width=(frac*100)+'%';$('#time').textContent=Math.max(0,Math.ceil((G.len-G.t)/G.speed))+' s';
+  $('#round').textContent='Round '+G.roundNo;
+  const pnl=G.phase==='summary'?G.summary.net:pnlYou();
+  const edge=Y.edge,fee=Y.fee,price=pnl-edge-fee;
+  const big=$('#pnl');big.textContent=dollars(pnl);big.className='big '+sgnCls(pnl);
+  $('#p-edge').textContent=dollars(edge);$('#p-edge').className=sgnCls(edge);
+  $('#p-fee').textContent=dollars(fee);$('#p-fee').className=sgnCls(fee);
+  $('#p-price').textContent=dollars(price);$('#p-price').className=sgnCls(price);
+  $('#total').textContent=dollars(G.total+(G.phase==='play'?pnl:0));
+  $('#inv-n').textContent=(Y.inv>0?'+':'')+sh(Y.inv)+' sh';
+  invDraw();
+  $('#stat').innerHTML=`maker fills <b>${Y.nM}</b> · taker fills <b>${Y.nT}</b> · traders served <b>${Y.served}</b>`;
+  let lb=`<div class="lbr you"><span>${esc(player||"You")}</span><b class="${sgnCls(pnl)}">${dollars(pnl)}</b></div>`;
+  for(const b of G.bots){const bust=b.state==='bust';const p=botPnl(b);
+    lb+=`<div class="lbr ${bust?'bust':''}" data-tip="<span class='h'>${b.name}</span>A slower market maker competing for the same fills. It checks the book every ~0.5 s and rarely sees whales coming.">
+      <span><i class="sw" style="background:var(--bot${b.ci+1})"></i>${b.name}</span><b class="${bust?'':sgnCls(p)}">${bust?'BUST':dollars(p)}</b></div>`}
+  $('#lb').innerHTML=lb;$('#busts').textContent=G.botBust;
+  $('#log').innerHTML=G.log.slice(0,3).map(s=>`<div>${s}</div>`).join('')||'<div class="note">Slower market makers will join and compete with you.</div>';
+  $('#hint').innerHTML=hintText();
+  $('#pause').textContent=G.paused?'Resume':'Pause';
+  overlay();
+}
+let ovKey='';
+function overlay(){
+  if(G.hintOpen)return;
+  const ov=$('#ov');let key=G.phase+G.roundNo;if(key===ovKey)return;ovKey=key;
+  if(G.phase==='play'){ov.hidden=true;return}
+  ov.hidden=false;
+  if(G.phase==='intro'){
+    ov.innerHTML=`<div class="card"><h2>You are the market maker</h2>
+      <ul>
+        <li><b>1 block = 100 shares.</b> Click on the <b>left</b> of the prices to place a buy and on the <b>right</b> to place a sell. Or press <kbd>Z</kbd> / <kbd>X</kbd> to join the best bid or ask.</li>
+        <li><b>Maker:</b> your order rests and waits. When a trader trades into it you earn the spread and, on most venues, a rebate.</li>
+        <li><b>Taker:</b> click through the spread (or press <kbd>B</kbd> / <kbd>N</kbd>) and you trade now, paying the spread and the venue's taker fee. Each round has a different venue, so check which side of the fee sheet pays.</li>
+        <li><b>Gold pieces</b> are traders who pay you. <b>Magenta whales</b> are informed and sweep one side. Cancel the side it will hit (<kbd>C</kbd>) or get on the winning side first.</li>
+        <li><b>Blocks with letters A, B, C</b> are the slower market makers (<i class="sw" style="background:var(--bot1)"></i>SlowMM-A, <i class="sw" style="background:var(--bot2)"></i>SlowMM-B, <i class="sw" style="background:var(--bot3)"></i>SlowMM-C). They quote at the best bid and ask like you, queue ahead of you and take fills first, but they check the book only about every half second, so whales run them over. A bot that loses $5 goes bust and a new one joins. Your own blocks are blue and striped with a <b>Y</b>.</li>
+      </ul>
+      <label class="pn"><span>Your name</span><input id="pname" maxlength="20" autocomplete="nickname" placeholder="Type your name"></label><p class="note neg" id="pnerr"></p>
+      <button class="btn primary" id="go" type="button">Start round 1</button><p class="note">Your best round is saved under this name. Space pauses. Hover anything for an explanation.</p></div>`;
+    $('#pname').value=player;
+    $('#pname').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();startGame()}});
+    $('#go').onclick=startGame;
+    if(!player)setTimeout(()=>{const i=$('#pname');if(i&&i.focus)i.focus()},0);
+  }else{
+    const s=G.summary,V=s.venue;
+    const mr=s.shM*V.maker,tr=s.shT*V.taker;
+    const wl=s.whale;
+    ov.innerHTML=`<div class="card"><h2>Round ${s.no} on ${V.name}</h2>
+      <div class="sum"><div class="k">Round P&amp;L</div><div class="big ${sgnCls(s.net)}">${dollars(s.net)}</div></div>
+      <table class="st"><tr data-tip="Total gap between your fill prices and mid at the moment of each fill. Positive for quotes, negative when you cross the spread."><td>Spread captured</td><td class="${sgnCls(s.edge)}">${dollars(s.edge)}</td></tr>
+        <tr data-tip="Maker rebates minus taker fees under this venue's schedule."><td>Venue fees and rebates</td><td class="${sgnCls(s.fee)}">${dollars(s.fee)}</td></tr>
+        <tr data-tip="What your inventory made or lost as the price moved. Negative usually means whales picked you off."><td>Price moves on inventory</td><td class="${sgnCls(s.price)}">${dollars(s.price)}</td></tr></table>
+      <p class="note"><b>${s.nM}</b> maker fills (${sh(s.shM)} sh × ${V.maker.toFixed(2)}¢ = ${dollars(mr)}) · <b>${s.nT}</b> taker fills (${sh(s.shT)} sh × ${V.taker.toFixed(2)}¢ = ${dollars(tr)}).<br>
+      Whales: dodged or flat <b>${wl.dodged}</b>, ran over <b>${wl.hit}</b>, rode <b>${wl.rode}</b>. Slower market makers busted so far: <b>${s.bust}</b>.</p>
+      <p class="note">Player <b>${esc(player)}</b> · total <b>${dollars(G.total)}</b> · best this session <b>${dollars(G.best)}</b></p>
+      <p class="note" id="pbmsg" style="color:var(--fg);font-weight:600"></p>
+      <button class="btn primary" id="go" type="button">Next round: ${VEN[(G.venueIdx+1)%VEN.length].name}</button></div>`;
+    $('#go').onclick=()=>{nextRound()};
+    recordScore(s.net,s.no).then(msg=>{const el=$('#pbmsg');if(el)el.textContent=msg});
+  }
+}
+
+/* ---------- players and scores ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let player=store.get('mm_player')||'';
+let db=null,dbBoard=null,dbOk=true;
+const keyOf=n=>'p_'+(n.trim().toLowerCase().replace(/[^a-z0-9_.~:@+-]+/g,'_').slice(0,40)||'player');
+function loadLocal(){try{return JSON.parse(store.get('mm_scores')||'{}')}catch(e){return {}}}
+function renderBoard(){
+  let rows;
+  if(db&&dbBoard)rows=dbBoard;
+  else rows=Object.entries(loadLocal()).map(([id,v])=>({id,...v})).sort((a,b)=>b.best-a.best).slice(0,10);
+  const me=keyOf(player);
+  $('#board').innerHTML=rows.length?rows.map((r,i)=>`<li class="${r.id===me?'me':''}"><span class="mono">${i+1}</span><span class="n">${esc(r.name||'Player')}</span><b class="${sgnCls(r.best)}">${dollars(r.best)}</b></li>`).join(''):'<li><span></span><span class="note">No scores yet. Finish a round to post one.</span><span></span></li>';
+  $('#boardnote').textContent=db?(dbOk?'Shared: everyone who opens this page sees these scores. Best single round per player.':'Shared scores could not be saved from your account. Your best is kept on this device.'):'Saved on this device only (shared scores are not available here). Best single round per player.';
+}
+async function initDb(){
+  try{db=(window.claude&&window.claude.use)?await window.claude.use('db'):null}catch(e){db=null}
+  renderBoard();
+  if(!db)return;
+  const timer=setTimeout(()=>{$('#boardnote').textContent='Shared scores cannot be reached yet. They may be out of date.'},10000);
+  try{
+    db.collection('scores').orderBy('best','desc').limit(10).onSnapshot(snap=>{clearTimeout(timer);dbBoard=snap.docs.map(d=>({id:d.id,...d.data()}));renderBoard()},
+      ()=>{clearTimeout(timer);db=null;dbBoard=null;renderBoard()});
+  }catch(e){clearTimeout(timer);db=null;renderBoard()}
+}
+async function recordScore(net,roundNo){
+  if(!player)return '';
+  const key=keyOf(player),loc=loadLocal(),lp=loc[key];
+  let prev=lp&&typeof lp.best==='number'?lp.best:null;
+  if(db){try{const snap=await db.doc('scores/'+key).get();if(snap.exists){const d=snap.data();if(typeof d.best==='number')prev=prev==null?d.best:Math.max(prev,d.best)}}catch(e){}}
+  const isBest=prev==null||net>prev;
+  if(isBest){
+    loc[key]={name:player,best:net,round:roundNo};store.set('mm_scores',JSON.stringify(loc));
+    if(db){try{await db.doc('scores/'+key).set({name:player,best:net,round:roundNo,updated:new Date().toISOString()});dbOk=true}catch(e){dbOk=false}}
+    renderBoard();
+  }
+  return isBest?(prev==null?'First score saved: ':'New personal best: ')+dollars(net):'Your best is '+dollars(prev)+'.';
+}
+function startGame(){
+  const inp=$('#pname'),v=((inp?inp.value:player)||'').trim().slice(0,20);
+  if(!v){const er=$('#pnerr');if(er)er.textContent='Type a name so your scores can be saved.';if(inp&&inp.focus)inp.focus();return}
+  player=v;store.set('mm_player',v);G.phase='play';renderBoard();
+}
+function switchPlayer(){initGame(G.seed);G.paused=false;ovKey='';player=player;overlay()}
+
+/* ---------- first-round loss hint ---------- */
+function checkLossHint(){
+  if(G.phase!=='play'||G.roundNo!==1||G.hintShown||G.paused)return;
+  const pnl=pnlYou();if(pnl>=-250)return;
+  G.hintShown=true;G.hintOpen=true;G.paused=true;
+  const Y=G.you,edge=Y.edge,fee=Y.fee,price=pnl-edge-fee;
+  const lines=[];
+  if(Y.nT>0||edge<-50)lines.push(`<li><b>You crossed the spread.</b> Taker fills (B or N, or a click through the spread) give up half the spread and pay the taker fee each time. So far: ${Y.nT} taker fill${Y.nT===1?'':'s'}, spread ${dollars(edge)}, fees ${dollars(fee)}. In round 1 prefer quotes (<kbd>Z</kbd> and <kbd>X</kbd>).</li>`);
+  if(price<-50)lines.push(`<li><b>The price moved against your inventory</b> (${dollars(price)}). ${Y.inv>0?`You are long ${sh(Y.inv)} shares and the price fell.`:Y.inv<0?`You are short ${sh(-Y.inv)} shares and the price rose.`:'You were holding shares when the price jumped.'} This is usually a whale: it sweeps one side and the price jumps. When a magenta whale appears, press <kbd>C</kbd> to pull the side it will hit.</li>`);
+  if(Math.abs(Y.inv)>=300)lines.push(`<li><b>Your inventory stack is building.</b> Quote the side that unloads it: if you are long, keep an ask out (<kbd>X</kbd>); if you are short, keep a bid out (<kbd>Z</kbd>).</li>`);
+  if(!lines.length)lines.push(`<li>Quotes at the back of a long queue fill rarely, while a whale or a wrong-way fill costs more than a normal fill earns. Keep quotes at the touch and pull them when a whale appears.</li>`);
+  const ov=$('#ov');ov.hidden=false;
+  ov.innerHTML=`<div class="card"><h2>Why am I losing?</h2>
+    <p>Your round is at <b class="neg">${dollars(pnl)}</b>. A quote earns about $0.70 per fill, so one wrong-way fill or one whale can wipe out several good ones. Here is what is likely going on:</p>
+    <ul>${lines.join('')}</ul>
+    <p class="note">The three lines under Round P&amp;L on the right show where the money went: spread captured, fees and rebates, and price moves on inventory.</p>
+    <button class="btn primary" id="hintgo" type="button">Got it, keep playing</button></div>`;
+  $('#hintgo').onclick=closeHint;
+}
+function closeHint(){G.hintOpen=false;G.paused=false;ovKey='';$('#ov').hidden=true;ovKey='play'+G.roundNo}
+
+/* ---------- loop ---------- */
+let lastTs=0;
+function frame(ts){
+  const dt=Math.min(0.05,(ts-lastTs)/1000||0);lastTs=ts;
+  step(dt);checkLossHint();draw(dt);hud();requestAnimationFrame(frame);
+}
+initGame(11);setSize(100);renderBoard();initDb();
+$('#switch').addEventListener('click',switchPlayer);
+requestAnimationFrame(frame);
+
+</script>
+
+</body></html>

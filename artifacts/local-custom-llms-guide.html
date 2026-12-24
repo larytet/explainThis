@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running customized LLMs locally</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#1c2230;--mute:#5d6678;--line:#d9dde5;--accent:#2457d6;--accent-soft:#e3ebfb;--good:#17803d;--good-soft:#dff3e6;--warn:#a15c00;--warn-soft:#fdf0d5;--bad:#b3261e;--bad-soft:#fbe3e1;--shadow:0 1px 3px rgba(0,0,0,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--panel:#1a1f2a;--ink:#e8ebf2;--mute:#9aa4b8;--line:#2e3544;--accent:#7ea3ff;--accent-soft:#1f2c4d;--good:#5fd08a;--good-soft:#173324;--warn:#f0b455;--warn-soft:#3a2d12;--bad:#ff8f87;--bad-soft:#40201e;--shadow:0 1px 3px rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{--bg:#12151c;--panel:#1a1f2a;--ink:#e8ebf2;--mute:#9aa4b8;--line:#2e3544;--accent:#7ea3ff;--accent-soft:#1f2c4d;--good:#5fd08a;--good-soft:#173324;--warn:#f0b455;--warn-soft:#3a2d12;--bad:#ff8f87;--bad-soft:#40201e;--shadow:0 1px 3px rgba(0,0,0,.5)}
+:root[data-theme="light"]{--bg:#f6f7f9;--panel:#fff;--ink:#1c2230;--mute:#5d6678;--line:#d9dde5;--accent:#2457d6;--accent-soft:#e3ebfb;--good:#17803d;--good-soft:#dff3e6;--warn:#a15c00;--warn-soft:#fdf0d5;--bad:#b3261e;--bad-soft:#fbe3e1}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#top{padding:10px 18px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
+#bar{display:flex;gap:4px}
+#bar button{flex:1;height:8px;border:0;border-radius:4px;background:var(--line);cursor:pointer;padding:0}
+#bar button.done{background:var(--accent-soft)}
+#bar button.on{background:var(--accent)}
+#count{margin-top:6px;font-size:13px;color:var(--mute);display:flex;justify-content:space-between}
+#theme{background:none;border:1px solid var(--line);color:var(--mute);border-radius:6px;padding:0 8px;cursor:pointer;font-size:12px}
+#stage{flex:1;min-height:0;position:relative}
+.frame{display:none;position:absolute;inset:0;padding:22px 28px;gap:28px;overflow:auto}
+.frame.on{display:grid;grid-template-columns:5fr 6fr;align-items:start}
+.frame.one.on{grid-template-columns:1fr;max-width:1000px;margin:0 auto;width:100%}
+h1{font-size:30px;line-height:1.2;margin:0 0 10px}
+h2{font-size:24px;line-height:1.25;margin:0 0 10px}
+p{margin:0 0 10px}
+.kicker{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:4px}
+.model{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+.model h3{margin:0 0 10px;font-size:15px;color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button.b,select{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button.b[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=range]{accent-color:var(--accent);width:220px}
+.read{margin-top:12px;padding:8px 12px;border-radius:8px;background:var(--accent-soft);font-size:14px;font-weight:600}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+.t{border-bottom:1px dotted var(--accent);cursor:help}
+.chip{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1px 7px;border-radius:10px;margin-right:6px;vertical-align:1px}
+.chip.claim{background:var(--warn-soft);color:var(--warn)}
+.chip.add{background:var(--accent-soft);color:var(--accent)}
+.chip.ill{background:var(--line);color:var(--mute)}
+#tip{position:fixed;z-index:9;max-width:340px;background:var(--ink);color:var(--bg);padding:9px 12px;border-radius:8px;font-size:13px;line-height:1.4;pointer-events:none;display:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#nav{display:flex;justify-content:space-between;padding:10px 18px;border-top:1px solid var(--line);background:var(--panel)}
+#nav button{font:inherit;font-weight:600;padding:8px 20px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+#nav #next{background:var(--accent);border-color:var(--accent);color:#fff}
+#nav button:disabled{opacity:.4;cursor:default}
+.grid{display:grid;gap:3px}
+.cell{border-radius:3px;background:var(--line);height:18px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--mute)}
+.cell.hot{background:var(--accent);color:#fff}
+.cell.bad{background:var(--bad)}
+.cell.good{background:var(--good);color:#fff}
+.map{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.map button{text-align:left;font:inherit;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--ink)}
+.map button b{display:block;color:var(--accent);font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.card b{display:block;color:var(--accent);margin-bottom:2px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}
+tr.sel td{background:var(--accent-soft);font-weight:600}
+code{font-family:'JetBrains Mono',monospace;font-size:13px;background:var(--bg);padding:1px 5px;border-radius:4px}
+.ok{color:var(--good);font-weight:700}.no{color:var(--bad);font-weight:700}
+.stage3{display:flex;gap:8px;align-items:stretch}
+.stage3 div{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;background:var(--bg);opacity:.45}
+.stage3 div.on{opacity:1;border-color:var(--accent);background:var(--accent-soft)}
+@media (max-width:860px){.frame.on{display:block}.map,.cards{grid-template-columns:1fr}h1{font-size:24px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="top"><div id="bar" role="tablist"></div><div id="count"><span id="ctext"></span><button id="theme" aria-label="Toggle dark theme">Theme</button></div></div>
+<div id="stage">
+
+<section class="frame one" data-title="Start">
+<div class="kicker">Guide</div>
+<h1>Running customized LLMs on your own machine</h1>
+<p>This guide follows one route: pick a small open-weights <span class="t" data-k="llm">LLM</span>, get a version with the <span class="t" data-k="refusal">refusal</span> behaviour removed, fit it into your memory, run it, and turn it into an agent. Each step has a small model you can play with.</p>
+<p><span class="chip claim">Claim</span>marks a figure or opinion from the lecture that this guide has not checked. <span class="chip ill">Illustrative</span> marks numbers chosen for a model. <span class="chip add">Added</span> marks the guide's own wording.</p>
+<div class="map" id="map"></div>
+</section>
+
+<section class="frame" data-title="Why a 35B model with 3B active">
+<div><div class="kicker">1 · The model</div><h2>Small open models get downloaded most</h2>
+<p>A model family ships in sizes. The smallest ones are the most popular, because they run on a laptop, a Mac Studio or a single <span class="t" data-k="gpu">GPU</span>, fully private and with no usage limits.</p>
+<p>Qwen 4 35B A3B is a <span class="t" data-k="moe">mixture-of-experts</span> model. "35B" is the total <span class="t" data-k="param">parameter</span> count. "A3B" means about 3B are <span class="t" data-k="active">active</span> at a time, so it runs fast and cheap.</p>
+<p><span class="chip claim">Claim</span>It ranks first under 150B on Artificial Analysis, at about $0.055 per task, roughly six times cheaper than Qwen 3 27B, and beats a frontier model from about ten months earlier.</p></div>
+<div class="model"><h3>Model: total versus active parameters</h3>
+<div class="ctl"><button class="b" id="moeStep">Next token</button><span id="moeTok" class="note">token 1</span></div>
+<div class="grid" id="moeGrid" style="grid-template-columns:repeat(7,1fr)"></div>
+<div class="read" id="moeRead"></div><div class="note"><span class="chip ill">Illustrative</span>Which blocks light up is made up; the 35 total and 3 active come from the model name.</div></div>
+</section>
+
+<section class="frame" data-title="What obliteration changes">
+<div><div class="kicker">2 · The customization</div><h2>Obliteration edits the refusals, not the knowledge</h2>
+<p>A base model's weights are billions of numbers, most of them knowledge from training. Labs also tune base models to <span class="t" data-k="refusal">refuse</span> some requests.</p>
+<p>An <span class="t" data-k="obl">obliterated</span> (uncensored) version finds the few numbers behind the refusals and changes them. Everything else stays.</p>
+<p><span class="chip claim">Claim</span>On one community build, an 842-prompt test went from 9% answered to 95%, HumanEval from 92.7 to 96 and MMLU Pro from 74 to 75: less restricted, not weaker.</p></div>
+<div class="model"><h3>Model: edit a few weights</h3>
+<div class="ctl"><button class="b" id="obA" aria-pressed="true">Base model</button><button class="b" id="obB" aria-pressed="false">Obliterated</button></div>
+<div class="grid" id="obGrid" style="grid-template-columns:repeat(20,1fr)"></div>
+<div class="read" id="obRead"></div><div class="note"><span class="chip ill">Illustrative</span>100 cells stand for billions of weights; 6 are edited.</div></div>
+</section>
+
+<section class="frame" data-title="Why people want them">
+<div><div class="kicker">3 · The motivation</div><h2>Use cases the lecture gives</h2>
+<p>The lecture argues these models are not only for misuse. It lists tasks where hosted assistants reportedly decline or downgrade: song lyrics, <span class="t" data-k="pentest">defensive security testing</span> of your own code, cloning a game, reverse engineering hardware you bought.</p>
+<p>Its position: the model is a tool, and the human is responsible for what they do with it. The lecture also warns that these models will answer almost anything.</p></div>
+<div class="model"><h3>Model: pick a use case</h3>
+<div class="ctl"><select id="ucSel" aria-label="Use case"><option value="0">Song lyrics</option><option value="1">Security testing your own app</option><option value="2">Cloning a console game</option><option value="3">API for a device you own</option></select></div>
+<div class="read" id="ucRead" style="font-weight:400"></div>
+<div class="note"><span class="chip add">Added</span>Providers set these limits on purpose, and whether they are right is a policy dispute. Laws on copying and testing vary. Test only systems you own or have permission to test.</div></div>
+</section>
+
+<section class="frame" data-title="Fit it to your RAM">
+<div><div class="kicker">4 · Quantization</div><h2>Match the bit width to your memory</h2>
+<p><span class="t" data-k="quant">Quantization</span> stores each weight in fewer <span class="t" data-k="bit">bits</span>. The model shrinks, so it fits in less <span class="t" data-k="ram">RAM</span>, at some loss of quality.</p>
+<p>The lecture's rule of thumb, which it calls very simplified, is below. Its own builds target 16 GB and 24 GB machines. New, more efficient quantizations appear every week.</p>
+<p>The architecture also lets part of the model sit on an <span class="t" data-k="ssd">SSD</span>, which costs far less per gigabyte than memory.</p></div>
+<div class="model"><h3>Model: RAM to quantization</h3>
+<div class="ctl"><label for="ramS">RAM</label><input type="range" id="ramS" min="0" max="4" step="1" value="1"><b id="ramV"></b></div>
+<table id="qTab"></table><div class="read" id="qRead"></div></div>
+</section>
+
+<section class="frame" data-title="Weights need an engine">
+<div><div class="kicker">5 · Getting it running</div><h2>Download the weights, then load them in an engine</h2>
+<p>The model hub <span class="t" data-k="hf">Hugging Face</span> hosts model files. Search "qwen 4 obliterated" and sort by downloads. Base releases are never obliterated. Open weights only make a modified version possible.</p>
+<p>The files alone do nothing. An <span class="t" data-k="engine">inference engine</span> such as <span class="t" data-k="ollama">Ollama</span> loads them. <code>ollama list</code> shows installed models and <code>ollama run &lt;name&gt;</code> loads one, taking about 10 to 20 seconds.</p>
+<p>In a terminal the model only chats.</p></div>
+<div class="model"><h3>Model: from files to chat</h3>
+<div class="ctl"><button class="b" id="enB">Next stage</button><button class="b" id="enR">Reset</button></div>
+<div class="stage3" id="en"><div><b>1 Files</b><br>Weights on disk (<span class="t" data-k="st">safetensors</span>)</div><div><b>2 Engine</b><br><code>ollama run name</code> loads into memory</div><div><b>3 Chat</b><br>Text in, text out. No file edits, no commands</div></div>
+<div class="read" id="enRead"></div></div>
+</section>
+
+<section class="frame" data-title="Let an agent set it up">
+<div><div class="kicker">6 · Setup</div><h2>Ask an agent to do the setup</h2>
+<p>The lecture's advice: do not click through setup UIs. Tell a frontier agent in plain English to inspect your hardware, pick a quantization, download the model through Ollama and run it. Work on something else meanwhile.</p>
+<p>The download is the slow part. It depends on file size and your connection. The lecture's example quantization was 34 GB, and its own builds are smaller.</p></div>
+<div class="model"><h3>Model: download time</h3>
+<div class="ctl"><label for="dlS">Size</label><select id="dlS"><option>12</option><option>15</option><option>19</option><option selected>34</option></select> GB
+<label for="dlN">Speed</label><select id="dlN"><option>10</option><option selected>50</option><option>100</option><option>500</option><option>1000</option></select> Mbit/s</div>
+<div class="read" id="dlRead"></div><div class="note"><span class="chip add">Added</span>Time is size × 8000 ÷ speed, ignoring overhead.</div></div>
+</section>
+
+<section class="frame" data-title="Model plus harness is an agent">
+<div><div class="kicker">7 · Agents</div><h2>A model alone only outputs text</h2>
+<p>An <span class="t" data-k="agent">agent</span> is a model inside a <span class="t" data-k="harness">harness</span>. The harness gives it tools, so its text can become commands, code and files.</p>
+<p>Popular open-source harnesses for open-weights models include <span class="t" data-k="pi">Pi</span> and <span class="t" data-k="hermes">Hermes</span>. <span class="chip claim">Claim</span>Pi is simpler than the Codex harness and beats it on many metrics.</p>
+<p>The lecture's product, <span class="t" data-k="ade">Cloud Room</span>, runs many harnesses in one workspace.</p></div>
+<div class="model"><h3>Model: with and without a harness</h3>
+<div class="ctl"><button class="b" id="hA" aria-pressed="true">Model only</button><button class="b" id="hB" aria-pressed="false">Model + harness</button></div>
+<table id="hTab"></table><div class="read" id="hRead"></div></div>
+</section>
+
+<section class="frame" data-title="Hosted option">
+<div><div class="kicker">8 · No hardware</div><h2>Weak machine? Use a hosted API</h2>
+<p>Small and mid-size models download in one click in the lecture's app, with a low-RAM warning. A model like Kimi K3.1 Pro obliterated has about 2.8 trillion parameters and cannot run on a laptop, even one with 128 GB.</p>
+<p>For those, the app offers hosted obliterated models with <span class="t" data-k="zdr">zero data retention</span>. Its terms limit use to software work and defensive security. Local use has no such terms.</p>
+<p><span class="chip add">Added</span>This is the lecturer's own product, so treat its framing as promotion.</p></div>
+<div class="model"><h3>Model: local or hosted?</h3>
+<div class="ctl"><select id="hmSel" aria-label="Model"><option value="0">Gemma 4 E4B (4B)</option><option value="1">Gemma 4 (12B)</option><option value="2">Qwen 3.8 27B</option><option value="3" selected>Qwen 4 35B A3B</option><option value="4">Kimi K3.1 Pro (~2.8T)</option></select></div>
+<div class="read" id="hmRead"></div>
+<div class="note">Open weights are not the same as open source: fully open source would also publish the training data, which most of these labs do not.</div></div>
+</section>
+
+<section class="frame" data-title="Cloud platforms compared">
+<div><div class="kicker">9 · Other clouds</div><h2>Six ways to run a customized model in the cloud</h2>
+<p><span class="chip add">Added</span>This frame comes from a web search, not the lecture, and the details are unverified. Check each provider's current docs and acceptable-use terms before relying on them.</p>
+<p>The routes differ in who owns the weights. Some give you a ready-made uncensored model. Others let you bring your own, such as an obliterated build from <span class="t" data-k="hf">Hugging Face</span>.</p>
+<p>Not confirmed for any of them: whether the provider's rules allow a self-uploaded obliterated model. Read the terms first.</p></div>
+<div class="model"><h3>Model: what matters most to you?</h3>
+<div class="ctl"><label for="cpSel">Priority</label><select id="cpSel"><option value="easy">Easiest start</option><option value="priv">Most private</option><option value="own">Bring my own weights</option><option value="cheap">Lowest price</option></select></div>
+<table id="cpTab"></table>
+<div class="read" id="cpRead" style="font-weight:400"></div>
+<div class="note"><span class="chip add">Added</span>Ratings are the guide's reading of the sources, not benchmarks. Sources are listed in the chat reply.</div></div>
+</section>
+
+<section class="frame one" data-title="Summary">
+<div class="kicker">Summary</div><h2>The route in nine cards</h2>
+<div class="cards" id="cards"></div>
+</section>
+</div>
+<div id="nav"><button id="prev">Back</button><button id="next">Next</button></div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const G={
+llm:["LLM","A large language model: a program trained on text that predicts and generates text."],
+refusal:["refusal","A model declining to answer a request. Labs train this in on purpose for some topics."],
+gpu:["GPU","Graphics processor. Its own fast memory (VRAM) often limits which models fit."],
+moe:["mixture-of-experts","A design where the model is split into many expert blocks and only a few run for each token."],
+param:["parameter","One learned number (weight or bias) inside a model. Models have billions."],
+active:["active parameters","The parameters actually used for one token. Fewer active parameters means faster, cheaper running."],
+obl:["obliterated / uncensored","A modified model whose refusal behaviour was removed by editing weights. Also called abliterated or uncensored."],
+pentest:["defensive security testing","Attacking your own software on purpose to find and fix holes before others do."],
+quant:["quantization","Storing weights with fewer bits to shrink the model. Smaller and faster, slightly less accurate."],
+bit:["bit","One binary digit. A 4-bit weight takes half the space of an 8-bit one."],
+ram:["RAM","The computer's working memory. The loaded model has to fit here (or in GPU memory)."],
+ssd:["SSD","Solid-state drive. Slower than RAM but far cheaper per gigabyte."],
+hf:["Hugging Face","A website where models are published and downloaded."],
+engine:["inference engine","Software that loads model files and runs them: Ollama, llama.cpp, MLX."],
+ollama:["Ollama","A free tool for downloading and running models locally from a terminal. Alternative (added): llama.cpp directly or LM Studio do the same job; Ollama is the simplest to start with."],
+st:["safetensors","A file format for storing model weights. Your computer cannot use it without an engine."],
+agent:["agent","A model plus a harness: it can plan, call tools and act, not only chat."],
+harness:["harness","The program around a model that gives it tools such as file edits and a terminal."],
+pi:["Pi","A minimal open-source harness that runs many different models."],
+hermes:["Hermes","An open-source agent harness that works with local and router-hosted models."],
+"ade":["Cloud Room","The lecturer's open-source desktop app that hosts many harnesses and local models in one workspace (an agent development environment)."],
+zdr:["zero data retention","A hosting promise that prompts and outputs are not stored. Here it is the host's claim."]
+};
+const PAT={llm:/\bLLM\b/g,refusal:/\brefus(?:al|als|e)\b/gi,gpu:/\bGPU\b/g,moe:/mixture-of-experts/g,param:/\bparameters?\b/g,active:/\bactive\b/g,obl:/\bobliterated\b/g,pentest:/defensive security testing/g,quant:/[Qq]uantizations?/g,bit:/\bbits\b/g,ram:/\bRAM\b/g,ssd:/\bSSD\b/g,hf:/Hugging Face/g,engine:/inference engine/g,ollama:/\bOllama\b/g,st:/safetensors/g,agent:/\bagent\b/g,harness:/\bharness\b/g,pi:/\bPi\b/g,hermes:/\bHermes\b/g,"ade":/Cloud Room/g,zdr:/zero data retention/g};
+const frames=[...document.querySelectorAll('.frame')];
+const tip=document.getElementById('tip');
+function wrap(root){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.t,script,option,code,button,select,.kicker,h1,h2,th')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+  nodes.forEach(n=>{
+    let txt=n.nodeValue,hits=[];
+    for(const k in PAT){PAT[k].lastIndex=0;let m;while((m=PAT[k].exec(txt)))hits.push([m.index,m.index+m[0].length,k]);}
+    if(!hits.length)return;
+    hits.sort((a,b)=>a[0]-b[0]);
+    const f=document.createDocumentFragment();let p=0;
+    hits.forEach(h=>{if(h[0]<p)return;f.append(txt.slice(p,h[0]));const s=document.createElement('span');s.className='t';s.dataset.k=h[2];s.tabIndex=0;s.setAttribute('aria-label',G[h[2]][1]);s.textContent=txt.slice(h[0],h[1]);f.append(s);p=h[1];});
+    f.append(txt.slice(p));n.replaceWith(f);
+  });
+  root.querySelectorAll('.t:not([aria-label])').forEach(s=>s.setAttribute('aria-label',G[s.dataset.k][1]));
+}
+function showTip(e){const s=e.currentTarget,g=G[s.dataset.k];tip.innerHTML='<b></b>: ';tip.firstChild.textContent=g[0];tip.append(g[1]);tip.style.display='block';const r=s.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;let x=Math.min(Math.max(8,r.left),innerWidth-tw-8),y=r.bottom+8;if(y+th>innerHeight-8)y=r.top-th-8;tip.style.left=x+'px';tip.style.top=Math.max(8,y)+'px';}
+function hideTip(){tip.style.display='none'}
+document.addEventListener('mouseover',e=>{const s=e.target.closest('.t');if(s)showTip({currentTarget:s})});
+document.addEventListener('mouseout',e=>{if(e.target.closest('.t'))hideTip()});
+document.addEventListener('focusin',e=>{const s=e.target.closest&&e.target.closest('.t');if(s)showTip({currentTarget:s})});
+document.addEventListener('focusout',hideTip);
+document.addEventListener('click',e=>{const s=e.target.closest('.t');s?showTip({currentTarget:s}):hideTip()});
+document.addEventListener('scroll',hideTip,true);
+
+let cur=0;
+const bar=document.getElementById('bar');
+frames.forEach((f,i)=>{const b=document.createElement('button');b.title=f.dataset.title;b.setAttribute('aria-label',f.dataset.title);b.onclick=()=>go(i);bar.append(b)});
+function go(i){cur=Math.max(0,Math.min(frames.length-1,i));frames.forEach((f,j)=>f.classList.toggle('on',j===cur));[...bar.children].forEach((b,j)=>{b.className=j===cur?'on':j<cur?'done':''});
+ document.getElementById('ctext').textContent=(cur+1)+' / '+frames.length+' · '+frames[cur].dataset.title;
+ document.getElementById('prev').disabled=cur===0;document.getElementById('next').disabled=cur===frames.length-1;hideTip();history.replaceState(null,'','#step-'+(cur+1));}
+document.getElementById('prev').onclick=()=>go(cur-1);document.getElementById('next').onclick=()=>go(cur+1);
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Escape')hideTip();const m={ArrowRight:cur+1,PageDown:cur+1,ArrowLeft:cur-1,PageUp:cur-1,Home:0,End:frames.length-1};if(e.key in m){e.preventDefault();go(m[e.key])}});
+document.getElementById('theme').onclick=()=>{const r=document.documentElement;const d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
+const $=id=>document.getElementById(id);
+const setRead=(id,t)=>{$(id).textContent=t;wrap($(id))};
+
+// map + cards
+const titles=frames.slice(1,-1).map(f=>f.dataset.title);
+titles.forEach((t,i)=>{const b=document.createElement('button');b.innerHTML='<b>Step '+(i+1)+'</b>'+t;b.onclick=()=>go(i+1);$('map').append(b)});
+const cardTxt=["Small models are the most run; 35B with 3B active is fast.","Obliteration edits a few weights that drive refusals.","Use cases are argued, and the user carries the responsibility.","Pick the bit width that fits your RAM.","Weights need an engine such as Ollama.","Let an agent do the setup. Downloads are slow.","Model plus harness makes an agent.","Hosted APIs cover hardware that cannot run the big models.","Other clouds trade ease, privacy and control of the weights."];
+cardTxt.forEach((t,i)=>{const c=document.createElement('div');c.className='card';c.innerHTML='<b>'+(i+1)+' · '+titles[i]+'</b>'+t;$('cards').append(c)});
+
+// 1 MoE
+const mg=$('moeGrid');for(let i=0;i<35;i++){const c=document.createElement('div');c.className='cell';c.textContent=(i+1);mg.append(c)}
+let tk=0;function moe(){[...mg.children].forEach((c,i)=>{const on=[(tk*5)%35,(tk*5+11)%35,(tk*5+23)%35].includes(i);c.classList.toggle('hot',on)});$('moeTok').textContent='token '+(tk+1);setRead('moeRead','Using 3 of 35 B blocks: about 8.6% of the weights per token, 32 B idle.')}
+$('moeStep').onclick=()=>{tk++;moe()};moe();
+
+// 2 obliteration
+const og=$('obGrid');const edited=[7,23,41,58,72,90];for(let i=0;i<100;i++){const c=document.createElement('div');c.className='cell';og.append(c)}
+let ob=false;function obl(){[...og.children].forEach((c,i)=>{c.className='cell'+(edited.includes(i)?(ob?' good':' bad'):'')});$('obA').setAttribute('aria-pressed',!ob);$('obB').setAttribute('aria-pressed',ob);setRead('obRead',ob?'Claim: 95% of test prompts answered. 6 weights changed, 94 untouched. HumanEval 96, MMLU Pro 75.':'Claim: 9% of test prompts answered. Red cells drive refusals. HumanEval 92.7, MMLU Pro 74.')}
+$('obA').onclick=()=>{ob=false;obl()};$('obB').onclick=()=>{ob=true;obl()};obl();
+
+// 3 uses
+const UC=["Reported: a hosted chatbot gave only an excerpt or declined the full lyrics of a famous song, though they can be found by searching.","Reported: hosted models find low-hanging holes but stop short of chaining vulnerabilities, and may downgrade you to an older approved model. Claim: an unrestricted model does not stop.","Reported: a hosted assistant gave a vague answer and pointed toward buying the game, rather than helping.","Argued: if you bought the hardware, building your own API for it should not be refused, and legal responsibility is yours."];
+function uc(){setRead('ucRead',UC[$('ucSel').value])}$('ucSel').onchange=uc;uc();
+
+// 4 quant
+const Q=[[12,"2-bit","very small, lowest quality"],[16,"3-bit","fits 16 GB, e.g. the lecture's 16 GB build"],[24,"4-bit","fits 24 GB"],[32,"4-bit, higher quality","more headroom"],[48,"8-bit","48+ GB, near full quality"]];
+$('qTab').innerHTML='<tr><th>RAM</th><th>Quantization</th><th>Note</th></tr>'+Q.map((q,i)=>`<tr data-i="${i}"><td>${q[0]}${i==4?'+':''} GB</td><td>${q[1]}</td><td>${q[2]}</td></tr>`).join('');
+function qu(){const i=+$('ramS').value;$('ramV').textContent=Q[i][0]+(i==4?'+':'')+' GB';[...$('qTab').querySelectorAll('tr[data-i]')].forEach(r=>r.className=+r.dataset.i===i?'sel':'');setRead('qRead','With '+Q[i][0]+(i==4?'+':'')+' GB of RAM, look at '+Q[i][1]+'. Claim: a simplified rule that differs per model.')}
+$('ramS').oninput=qu;qu();
+
+// 5 engine
+let es=0;const ET=["Files on disk. Your computer does not know what to do with them yet.","Engine loads the weights into memory (about 10 to 20 seconds). Keep the laptop on a charger.","Chat works. It is a model in a terminal, so it can only write text."];
+function en(){[...$('en').children].forEach((d,i)=>d.classList.toggle('on',i<=es));setRead('enRead',ET[es])}
+$('enB').onclick=()=>{es=Math.min(2,es+1);en()};$('enR').onclick=()=>{es=0;en()};en();
+
+// 6 download
+function dl(){const s=+$('dlS').value*8000/ +$('dlN').value;const h=Math.floor(s/3600),m=Math.round((s%3600)/60);setRead('dlRead',$('dlS').value+' GB at '+$('dlN').value+' Mbit/s takes about '+(h?h+' h ':'')+m+' min.')}
+$('dlS').onchange=dl;$('dlN').onchange=dl;dl();
+
+// 7 harness
+const AB=[["Write text (chat)",1],["Create or edit files",0],["Run terminal commands",0],["Call APIs",0]];let hh=false;
+function hr(){$('hA').setAttribute('aria-pressed',!hh);$('hB').setAttribute('aria-pressed',hh);$('hTab').innerHTML=AB.map(a=>`<tr><td>${a[0]}</td><td class="${a[1]||hh?'ok':'no'}">${a[1]||hh?'yes':'no'}</td></tr>`).join('');setRead('hRead',hh?'Model + harness = agent: its text becomes actions.':'A model by itself can only output text.')}
+$('hA').onclick=()=>{hh=false;hr()};$('hB').onclick=()=>{hh=true;hr()};hr();
+
+// 8 hosted
+const HM=["Local: one-click download in the app. Fits most machines.","Local: one-click download in the app.","Local: one-click download; the app warns if RAM is low.","Local: the largest one-click model. Or run it hosted if RAM is short.","Hosted only: about 2.8 trillion parameters, more than a 128 GB laptop holds. Hosted use is bound by the host's terms."];
+function hm(){setRead('hmRead',HM[$('hmSel').value])}$('hmSel').onchange=hm;hm();
+
+// 9 cloud platforms
+const CP=[
+["Ready-made uncensored API","Venice, Cloud Room harness","No: you pick from their list","Host's claims (retention policy reported unclear)","Low: OpenAI-style API","Pay per token; one third-party listing shows about $0.20 in / $0.90 out per 1M tokens for Venice Uncensored 1.2",{easy:3,priv:1,own:0,cheap:2}],
+["Abliterated-model API (EU)","XField by Brutal AI","No on the shared API; \"your own instance\" is offered, custom weights unclear","Claims: prompts not stored or used for training, EU-hosted; a usage record is kept","Low: OpenAI- and Anthropic-compatible API","Prepaid from $10; per-token prices not read",{easy:3,priv:1,own:1,cheap:2}],
+["Confidential inference","NEAR AI Cloud","Team and Enterprise plans only","Strong: runs in a hardware enclave with signed proof","Low: OpenAI-style API","Same per-token price as ordinary inference, per its own pages",{easy:2,priv:3,own:1,cheap:2}],
+["Rent a GPU","RunPod, Vast.ai","Yes: any weights, run vLLM or llama.cpp yourself","You control the machine; Vast hosts are unverified","High: you set up and run it","Vast is cheapest but less reliable; RunPod live in under 30 s",{easy:0,priv:2,own:3,cheap:3}],
+["Managed dedicated endpoint","Hugging Face Inference Endpoints","Yes: pick a Hub model","Dedicated GPU, managed service","Medium: a few clicks","Billed for the dedicated GPU",{easy:2,priv:2,own:3,cheap:1}],
+["Router with private endpoint","OpenRouter","Only a deployment you host elsewhere","Depends on where you host","Medium: needs an OpenAI-compatible endpoint","Not a host; you pay your host",{easy:1,priv:1,own:2,cheap:1}]];
+const CPH=["Option","Examples","Own weights?","Privacy","Effort","Cost note"];
+function cp(){const k=$('cpSel').value;const best=Math.max(...CP.map(r=>r[6][k]));
+ $('cpTab').innerHTML='<tr><th>Option</th><th>Examples</th><th>Own weights?</th></tr>'+CP.map(r=>`<tr class="${r[6][k]===best?'sel':''}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+ const w=CP.filter(r=>r[6][k]===best)[0];
+ const why={easy:"Easiest: no setup, just an API key.",priv:"Most private: enclave hardware gives a signed proof the model ran as stated.",own:"Own weights: you run the exact build you chose.",cheap:"Lowest price: raw GPU rental, at the cost of doing the setup yourself."}[k];
+ setRead('cpRead',why+' Best match: '+w[0]+' ('+w[1]+'). Privacy: '+w[3]+'. Effort: '+w[4]+'. '+w[5]+'.')}
+$('cpSel').onchange=cp;cp();
+
+wrap(document.getElementById('stage'));
+go(Math.max(0,(parseInt(location.hash.replace('#step-',''))||1)-1));
+</script>
+</body>
+</html>

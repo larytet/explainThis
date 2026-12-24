@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilbert Space Step by Step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one frame per wide screen, plain-language prose left, one hands-on model right. Needs only school arithmetic. */
+:root{
+  --bg:#f4f3f0; --panel:#ffffff; --ink:#1c1f26; --muted:#5a6270; --line:#dcdad4;
+  --accent:#3b3fb5; --accent-soft:#e1e2f6; --warn:#b05a00; --warn-soft:#f7e7d2; --bad:#b3261e; --bad-soft:#f7dcd9; --good:#1d7440; --good-soft:#d9eddf;
+  --display:"IBM Plex Sans",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#111318; --panel:#1a1d25; --ink:#e7e9ee; --muted:#9ba2b0; --line:#2e323d;
+    --accent:#9ea3ff; --accent-soft:#252849; --warn:#e8a455; --warn-soft:#3a2b15; --bad:#f28b82; --bad-soft:#41211e; --good:#72d095; --good-soft:#18331f;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111318; --panel:#1a1d25; --ink:#e7e9ee; --muted:#9ba2b0; --line:#2e323d;
+  --accent:#9ea3ff; --accent-soft:#252849; --warn:#e8a455; --warn-soft:#3a2b15; --bad:#f28b82; --bad-soft:#41211e; --good:#72d095; --good-soft:#18331f;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+body{background:var(--bg);color:var(--ink);font:400 clamp(15px,1.2vw,19px)/1.55 var(--body);overflow:hidden}
+.deck{height:100%;display:flex;flex-direction:column;max-width:1500px;margin:0 auto;padding:0 clamp(16px,3vw,48px)}
+.top{display:flex;align-items:center;gap:16px;padding:14px 0 10px}
+.brand{font:500 13px var(--mono);color:var(--accent);white-space:nowrap}
+.brand a{color:inherit;text-decoration:none}
+.prog{display:flex;gap:5px;flex:1;min-width:0}
+.prog button{flex:1;height:8px;padding:0;border:0;border-radius:4px;background:var(--line);cursor:pointer}
+.prog button:hover{background:var(--muted)}
+.prog button[aria-current="step"]{background:var(--accent)}
+.prog button.done{background:var(--accent-soft)}
+.stage{flex:1;min-height:0;position:relative}
+.frame{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:center;overflow:auto;padding:8px 2px}
+.frame.on{display:grid}
+.frame.solo{grid-template-columns:minmax(0,1fr);align-content:center}
+.txt{max-width:54ch}
+.eyebrow{font:500 13px var(--mono);color:var(--accent);margin-bottom:8px;letter-spacing:.02em}
+h1{font:600 clamp(32px,4.4vw,62px)/1.05 var(--display);margin:0 0 16px;letter-spacing:-0.015em;text-wrap:balance}
+h2{font:600 clamp(24px,2.8vw,40px)/1.15 var(--display);margin:0 0 14px;text-wrap:balance;letter-spacing:-0.01em}
+p{margin:0 0 12px}
+.lede{font-size:1.15em;color:var(--muted);max-width:62ch}
+code,.mono{font-family:var(--mono);font-size:.9em}
+.hint{font-size:.85em;color:var(--muted)}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);padding:8px 12px;border-radius:0 8px 8px 0;font-size:.92em;margin:0 0 12px}
+.bottom{display:flex;align-items:center;gap:12px;padding:10px 0 16px;border-top:1px solid var(--line)}
+.bottom .ct{font:500 13px var(--mono);color:var(--muted);flex:1;text-align:center}
+.bottom .ct b{color:var(--ink)}
+.nav{font:500 15px var(--body);padding:9px 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.nav:hover:not(:disabled){border-color:var(--accent)}
+.nav.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.nav:disabled{opacity:.35;cursor:default}
+.kbd{font:12px var(--mono);color:var(--muted)}
+
+.t{border-bottom:1.5px dotted var(--accent);cursor:help;white-space:nowrap}
+.t:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+#tip{position:fixed;z-index:50;max-width:min(330px,calc(100vw - 24px));background:var(--ink);color:var(--bg);padding:9px 12px;border-radius:8px;font:400 14px/1.45 var(--body);box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+#tip b{display:block;font-weight:600;margin-bottom:2px}
+
+.map{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0;padding:0;list-style:none}
+.map li{flex:1 1 170px}
+.map button{display:block;width:100%;height:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);background:var(--panel);border-radius:10px;color:inherit;font:400 14px/1.35 var(--body);cursor:pointer}
+.map button:hover{border-color:var(--accent)}
+.map b{display:block;font-size:16px;margin:2px 0}
+.map .n{font:500 12px var(--mono);color:var(--accent)}
+
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,1.6vw,22px);min-width:0}
+.demo h4{margin:0 0 2px;font:600 15px var(--display)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
+.controls label{font-size:.85em;color:var(--muted);white-space:nowrap}
+.controls button,select{font:500 14px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.controls button:hover{border-color:var(--accent)}
+.controls button[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);flex:1 1 130px;min-width:100px}
+.readout{font:500 13px/1.5 var(--mono);padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin-top:10px}
+.readout div+div{margin-top:3px}
+.plane{display:block;margin:0 auto;height:min(40vh,350px);width:auto;max-width:100%;aspect-ratio:1;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.chart{display:block;width:100%;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.chart text{font:11px var(--mono);fill:var(--muted)}
+.cells{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cell{min-width:44px;padding:6px 8px;text-align:center;font:500 14px var(--mono);border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.cell.zero{opacity:.5}
+.cell.acc{background:var(--accent-soft);border-color:var(--accent)}
+.cell.wrn{background:var(--warn-soft);border-color:var(--warn)}
+.cell.gd{background:var(--good-soft);border-color:var(--good)}
+.rowlab{font:500 12px var(--mono);color:var(--muted);margin:10px 0 2px}
+.badge{display:inline-block;font:500 12px var(--mono);padding:2px 8px;border-radius:999px;border:1px solid}
+.badge.ok{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.badge.no{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.badge.open{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.badge.info{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);margin-top:10px}
+.stack{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lvl{display:flex;align-items:center;gap:8px}
+.lvl .lab{font:500 12px var(--mono);color:var(--muted);width:170px;flex:none}
+.blocks{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.blk{width:18px;height:18px;border-radius:4px;background:var(--accent-soft);border:1px solid var(--accent)}
+.blk.e0{background:var(--warn-soft);border-color:var(--warn)}
+.blk.e1{background:var(--good-soft);border-color:var(--good)}
+.lnk{font:500 11px var(--mono);color:var(--warn);width:10px;text-align:center}
+.recap{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.recap div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.95em}
+.recap b{display:block;margin-bottom:2px}
+.src{font-size:12px;color:var(--muted);margin-top:16px}
+.uses{margin:0 0 12px;padding-left:1.1em}
+.uses li{margin-bottom:6px}
+@media (max-width:860px){
+  .frame{grid-template-columns:minmax(0,1fr);align-content:start;align-items:start}
+  .kbd{display:none}
+}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="top">
+    <div class="brand"><a href="./" title="Back to the artifacts index">hilbert space guide</a></div>
+    <div class="prog" id="prog" role="tablist" aria-label="Frames"></div>
+  </div>
+
+  <div class="stage" id="stage">
+
+    <!-- 0 start -->
+    <section class="frame solo on" data-title="Start" aria-label="Start">
+      <div>
+        <div class="eyebrow">Hilbert space, one small step at a time</div>
+        <h1>What is a Hilbert space, and why is a famous problem about it in the news?</h1>
+        <p class="lede">A news report says an Anthropic research model built an operator on a <span class="t" data-k="hilbert">Hilbert space</span> that has no <span class="t" data-k="nontrivial">non-trivial</span> <span class="t" data-k="closed">closed</span> <span class="t" data-k="invariant">invariant</span> <span class="t" data-k="subspace">subspace</span>. That sentence is hard. This guide builds up to it with arrows, lists of numbers and sliders. You only need adding, multiplying and squares. Hover or tap any dotted word for a plain definition.</p>
+        <ol class="map" aria-label="Jump to a part">
+          <li><button type="button" data-go="1"><span class="n">1</span><b>Arrows and numbers</b>vectors, length, right angles</button></li>
+          <li><button type="button" data-go="4"><span class="n">2</span><b>Lists that never end</b>what makes it a Hilbert space</button></li>
+          <li><button type="button" data-go="6"><span class="n">3</span><b>Machines on space</b>operators</button></li>
+          <li><button type="button" data-go="7"><span class="n">4</span><b>The big question</b>invariant subspaces</button></li>
+          <li><button type="button" data-go="10"><span class="n">5</span><b>The reported build</b>how the example is made</button></li>
+          <li><button type="button" data-go="13"><span class="n">6</span><b>The proof idea</b>and how sure we are</button></li>
+        </ol>
+        <p class="hint" style="margin-top:14px">The result is a reported claim in a preprint. This guide explains the ideas behind it. It does not check the proof. Use the arrow keys or the buttons below to move.</p>
+      </div>
+    </section>
+
+    <!-- 1 vectors -->
+    <section class="frame" data-title="Arrows and numbers">
+      <div class="txt">
+        <div class="eyebrow">Step 1 · Vectors</div>
+        <h2>An arrow is a pair of numbers</h2>
+        <p>A <span class="t" data-k="vector">vector</span> is an arrow that starts at the <span class="t" data-k="origin">origin</span>. Write it as two numbers: <code>(3, 2)</code> means 3 steps right and 2 steps up.</p>
+        <p>Two moves are allowed. <b>Scale</b> it: multiply both numbers by a <span class="t" data-k="scalar">scalar</span> (a plain number). <b>Add</b> two vectors: add the matching numbers.</p>
+        <p>Any space where you can scale and add like this is a <span class="t" data-k="vspace">vector space</span>. Hilbert spaces are vector spaces with two extras, coming next.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: scale and add arrows</h4>
+        <div class="controls" id="v1Mode" role="group" aria-label="Mode">
+          <button type="button" data-m="0" aria-pressed="false">Just a</button>
+          <button type="button" data-m="1" aria-pressed="true">Scale a</button>
+          <button type="button" data-m="2" aria-pressed="false">Add b</button>
+        </div>
+        <div id="v1Plane"></div>
+        <div class="controls">
+          <label for="v1x">a right</label><input type="range" id="v1x" min="-3" max="3" step="0.5" value="3">
+          <label for="v1y">a up</label><input type="range" id="v1y" min="-3" max="3" step="0.5" value="2">
+          <label for="v1s">scale s</label><input type="range" id="v1s" min="-2" max="2" step="0.5" value="2">
+        </div>
+        <div class="readout" id="v1Out"></div>
+      </div>
+    </section>
+
+    <!-- 2 length and angle -->
+    <section class="frame" data-title="Length and right angles">
+      <div class="txt">
+        <div class="eyebrow">Step 2 · Extra #1: length and angle</div>
+        <h2>The dot product gives length and right angles</h2>
+        <p>The length of <code>(x, y)</code> is the square root of <code>x² + y²</code>. That is Pythagoras.</p>
+        <p>The <span class="t" data-k="dot">dot product</span> of two vectors: multiply matching numbers, then add. For <code>(4, 0)</code> and <code>(bx, by)</code> it is <code>4·bx + 0·by</code>.</p>
+        <p>If the dot product is <b>0</b>, the arrows meet at a right angle. Mathematicians say they are <span class="t" data-k="orthogonal">orthogonal</span>. A Hilbert space keeps exactly this idea of length and right angle, whatever the size of the space.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: turn arrow b and watch the dot product</h4>
+        <div id="v2Plane"></div>
+        <div class="controls">
+          <label for="v2a">Angle of b</label><input type="range" id="v2a" min="0" max="360" step="5" value="60">
+          <button type="button" id="v2snap">Snap to 90°</button>
+        </div>
+        <div class="readout" id="v2Out"></div>
+      </div>
+    </section>
+
+    <!-- 3 many numbers -->
+    <section class="frame" data-title="More numbers, more directions">
+      <div class="txt">
+        <div class="eyebrow">Step 3 · Bigger spaces</div>
+        <h2>More numbers in the list, more directions</h2>
+        <p>Two numbers draw a flat page. Three describe a room. Ten numbers describe a space you cannot draw, but the rules do not change.</p>
+        <p>The number of independent directions is the <span class="t" data-k="dimension">dimension</span>. Length still works the same way: square each number, add them up, take the square root.</p>
+        <p>Next question: what if the list never ends?</p>
+      </div>
+      <div class="demo">
+        <h4>Model: length of a list of n numbers</h4>
+        <div class="controls">
+          <label for="v3n">Numbers in the list (n)</label><input type="range" id="v3n" min="1" max="12" step="1" value="3">
+        </div>
+        <div class="rowlab">the list</div>
+        <div class="cells" id="v3List"></div>
+        <div class="rowlab">each one squared</div>
+        <div class="cells" id="v3Sq"></div>
+        <div class="readout" id="v3Out"></div>
+      </div>
+    </section>
+
+    <!-- 4 infinite lists -->
+    <section class="frame" data-title="Lists that never end">
+      <div class="txt">
+        <div class="eyebrow">Step 4 · Infinite lists</div>
+        <h2>Allow lists that go on forever</h2>
+        <p>Take lists with infinitely many numbers. One rule: when you square every number and add them all up, the total must stay <b>finite</b>. If the total grows forever, the list is not allowed.</p>
+        <p>All allowed lists, with the same length and dot-product rules, form a space called <span class="t" data-k="l2">ℓ²</span> (say "ell two"). It is infinite-dimensional, and it is the space in the report.</p>
+        <p>Try the four lists. Two settle down to a total. Two never do.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: does the sum of squares settle down?</h4>
+        <div class="controls" id="v4Btns" role="group" aria-label="Which list">
+          <button type="button" data-m="0" aria-pressed="true">1, ½, ¼, ⅛ …</button>
+          <button type="button" data-m="1" aria-pressed="false">1, ½, ⅓, ¼ …</button>
+          <button type="button" data-m="2" aria-pressed="false">1, 1, 1, 1 …</button>
+          <button type="button" data-m="3" aria-pressed="false">1, 0.71, 0.58 …</button>
+        </div>
+        <div class="controls"><label for="v4n">Terms added so far</label><input type="range" id="v4n" min="1" max="400" step="1" value="40"></div>
+        <svg class="chart" id="v4Chart" viewBox="0 0 460 190" role="img" aria-label="Running total of squares"></svg>
+        <div class="readout" id="v4Out"></div>
+      </div>
+    </section>
+
+    <!-- 5 no holes -->
+    <section class="frame" data-title="No holes">
+      <div class="txt">
+        <div class="eyebrow">Step 5 · Extra #2: no holes</div>
+        <h2>A Hilbert space has no holes</h2>
+        <p>Here is a list of fractions that crowd closer and closer to something: 3, 3.1, 3.14, 3.141 … The number they head for is π.</p>
+        <p>π is not a fraction. In a world of fractions only, the crowd has nowhere to land. That world has a <b>hole</b>. A space with no such holes is called <span class="t" data-k="complete">complete</span>.</p>
+        <p><b>Dot product + complete = Hilbert space.</b> The flat plane is one. ℓ² is another. Problems about infinite-dimensional ones are the hard ones.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: where does the crowd land?</h4>
+        <div class="controls" id="v5World" role="group" aria-label="World">
+          <button type="button" data-m="0" aria-pressed="true">World of fractions only</button>
+          <button type="button" data-m="1" aria-pressed="false">World of all numbers</button>
+        </div>
+        <div class="controls"><label for="v5k">Decimals kept</label><input type="range" id="v5k" min="0" max="8" step="1" value="2"></div>
+        <svg class="chart" id="v5Chart" viewBox="0 0 460 90" role="img" aria-label="Number line near pi"></svg>
+        <div class="readout" id="v5Out"></div>
+      </div>
+    </section>
+
+    <!-- 6 operators -->
+    <section class="frame" data-title="Operators">
+      <div class="txt">
+        <div class="eyebrow">Step 6 · Operators</div>
+        <h2>A machine that turns vectors into vectors</h2>
+        <p>An <span class="t" data-k="operator">operator</span> takes a vector in and gives a vector out. A <span class="t" data-k="linear">linear</span> one follows the straight-line rule: double the input and the output doubles; add inputs and the outputs add.</p>
+        <p>It is <span class="t" data-k="bounded">bounded</span> if its biggest stretch is a fixed number. That number is its <span class="t" data-k="norm">norm</span>. The operator in the report has norm at most 1: it never makes any vector longer.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: pick a machine, turn the input arrow</h4>
+        <div class="controls" id="v6Ops" role="group" aria-label="Operator"></div>
+        <div id="v6Plane"></div>
+        <div class="controls"><label for="v6a">Direction of input v</label><input type="range" id="v6a" min="0" max="359" step="1" value="30"></div>
+        <div class="readout" id="v6Out"></div>
+      </div>
+    </section>
+
+    <!-- 7 invariant -->
+    <section class="frame" data-title="Invariant subspaces">
+      <div class="txt">
+        <div class="eyebrow">Step 7 · Invariant subspaces</div>
+        <h2>A line the machine cannot push anything out of</h2>
+        <p>A <span class="t" data-k="subspace">subspace</span> is a flat piece through the origin. In the plane that is a line, just the point 0, or the whole plane. <span class="t" data-k="closed">Closed</span> means it includes every point its crowds head for (no holes).</p>
+        <p>A subspace is <span class="t" data-k="invariant">invariant</span> for an operator if the operator keeps every vector inside it.</p>
+        <p>The point 0 and the whole space are always invariant. They are <span class="t" data-k="trivial">trivial</span>. The real question is whether a <span class="t" data-k="nontrivial">non-trivial</span> one always exists.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: does the machine keep v on the line?</h4>
+        <div class="controls" id="v7Ops" role="group" aria-label="Operator"></div>
+        <div id="v7Plane"></div>
+        <div class="controls">
+          <label for="v7a">Line direction</label><input type="range" id="v7a" min="0" max="179" step="1" value="40">
+          <button type="button" id="v7jump">Jump to a line that works</button>
+        </div>
+        <div class="readout" id="v7Out"></div>
+      </div>
+    </section>
+
+    <!-- 7b test subspace -->
+    <section class="frame" data-title="Test it yourself">
+      <div class="txt">
+        <div class="eyebrow">Step 7 · Test it yourself</div>
+        <h2>Is it a subspace? Is it invariant?</h2>
+        <p><b>Subspace test.</b> Take vectors <code>u</code> and <code>v</code> in the shape. It passes only if: the point 0 is in it, <code>2u</code> is in it, <code>−u</code> is in it, and <code>u + v</code> is in it.</p>
+        <p><b>Invariant test.</b> Apply the machine to <code>u</code> and <code>v</code>. It passes if <code>T(u)</code> and <code>T(v)</code> are still in the shape.</p>
+        <p><b>Closed.</b> In the plane every subspace is <span class="t" data-k="closed">closed</span>. In ℓ² it is not automatic: lists with only finitely many nonzero numbers form a subspace, but the crowd <code>(1, ½, 0, …)</code>, <code>(1, ½, ⅓, 0, …)</code>, … heads for <code>(1, ½, ⅓, ¼, …)</code>, which lies outside it. That is a hole at the edge.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: pick a shape and a machine</h4>
+        <div class="rowlab">shape</div>
+        <div class="controls" id="v7bShape" role="group" aria-label="Shape"></div>
+        <div class="rowlab">machine</div>
+        <div class="controls" id="v7bOp" role="group" aria-label="Machine"></div>
+        <div id="v7bPlane"></div>
+        <div class="readout" id="v7bOut"></div>
+      </div>
+    </section>
+
+    <!-- 8 question -->
+    <section class="frame" data-title="The big question">
+      <div class="txt">
+        <div class="eyebrow">Step 8 · The invariant subspace problem</div>
+        <h2>Does every operator have a non-trivial one?</h2>
+        <p>For a Hilbert space that is infinite-dimensional and <span class="t" data-k="separable">separable</span>, nobody knew. The question stayed open for decades.</p>
+        <p>On other spaces, called <span class="t" data-k="banach">Banach spaces</span>, <span class="t" data-k="enflo">Per Enflo</span> and <span class="t" data-k="read">Charles Read</span> found operators with none (Read's examples include one on ℓ¹). Yet on the <span class="t" data-k="ah">Argyros–Haydon space</span> every operator has one. So for Banach spaces the answer depends on the space.</p>
+        <p>Positive results exist for whole classes too: <span class="t" data-k="lomonosov">Lomonosov's theorem</span> covers operators that commute with a nonzero <span class="t" data-k="compact">compact</span> operator. On Hilbert space the general question stayed open.</p>
+        <p>The report says the new example answers it: <b>no, not every operator has one.</b></p>
+      </div>
+      <div class="demo">
+        <h4>Model: three kinds of space</h4>
+        <div class="controls" id="v8Btns" role="group" aria-label="Kind of space">
+          <button type="button" data-m="0" aria-pressed="true">Finite-dimensional</button>
+          <button type="button" data-m="1" aria-pressed="false">Banach spaces</button>
+          <button type="button" data-m="2" aria-pressed="false">Hilbert space ℓ²</button>
+        </div>
+        <div class="card" id="v8Card"></div>
+        <div class="readout" id="v8Out"></div>
+      </div>
+    </section>
+
+    <!-- 9 nilpotent -->
+    <section class="frame" data-title="The building block">
+      <div class="txt">
+        <div class="eyebrow">Step 9 · The reported construction, part 1</div>
+        <h2>Start with a machine that fades to zero</h2>
+        <p>The report builds its operator from small, finite pieces. Each piece holds a <span class="t" data-k="nilpotent">nilpotent</span> operator: use it enough times and every vector turns into zero.</p>
+        <p>A simple example is the <b>shift</b>. It slides every number one place along and puts a 0 at the front. Press the button until nothing is left.</p>
+        <p>Each piece also has a <span class="t" data-k="cyclic">cyclic vector</span> <code>e</code>: a vector whose images <code>e</code>, <code>T(e)</code>, <code>T(T(e))</code>, … reach every direction of the piece. For the shift, start from <code>e = (1, 0, 0, …)</code> and watch the 1 walk through every slot.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: the shift operator</h4>
+        <div class="controls">
+          <label for="v9n">Slots</label>
+          <select id="v9n"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select>
+          <button type="button" id="v9step">Apply operator once</button>
+          <button type="button" id="v9e" aria-pressed="false">Start from e = (1, 0, 0, …)</button>
+          <button type="button" id="v9reset">Reset</button>
+        </div>
+        <div class="cells" id="v9Cells"></div>
+        <div class="readout" id="v9Out"></div>
+      </div>
+    </section>
+
+    <!-- 10 stacking -->
+    <section class="frame" data-title="Stacking copies">
+      <div class="txt">
+        <div class="eyebrow">Step 10 · The reported construction, part 2</div>
+        <h2>Stack copies, link them gently, take the limit</h2>
+        <p>Level 0 is a single number (dimension 1, operator 0). Each next level is an <span class="t" data-k="orthosum">orthogonal sum</span> of D copies of the one before, side by side at right angles. The paper takes at least 2d + 1 copies, where d is the previous dimension.</p>
+        <p>Each copy hands a small part of its content to the next copy. These tiny couplings are <span class="t" data-k="perturbation">perturbations</span>. Level n + 1 differs from level n by at most τ, and the τ's at least halve each time. The total change is finite, so the operators settle into a <span class="t" data-k="limit">limit</span>: one operator T on ℓ², with norm at most 1.</p>
+        <p class="hint">Levels sit inside each other: a block becomes the average of the first and last copy in the next level (scaled to keep its length). The model shows the smallest allowed number of copies. The paper's actual D can be larger.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: level by level (smallest allowed D)</h4>
+        <div class="controls">
+          <label for="v10l">Levels</label><input type="range" id="v10l" min="1" max="3" step="1" value="2">
+          <button type="button" id="v10lk" aria-pressed="false">Show the small links</button>
+        </div>
+        <div class="stack" id="v10Stack"></div>
+        <div class="legend hint" style="margin-top:8px">Orange: the first copy. Green: the last copy. The next frame shows why the ends matter.</div>
+        <div class="readout" id="v10Out"></div>
+      </div>
+    </section>
+
+    <!-- 11 polynomials -->
+    <section class="frame" data-title="Polynomials of an operator">
+      <div class="txt">
+        <div class="eyebrow">Step 11 · A tool used in the proof</div>
+        <h2>Mix an operator with itself</h2>
+        <p>A <span class="t" data-k="polynomial">polynomial</span> in an operator <code>T</code> is a mix: <code>a·v + b·T(v) + c·T(T(v))</code>. You apply <code>T</code> zero, one, two times and add the results with weights.</p>
+        <p>If an invariant subspace exists, it must be kept by every such mix. The paper only needs the polynomials that start with <code>T²</code> (no <code>v</code> or <code>T(v)</code> term) and have norm at most 1. It calls that collection <code>I₁(T)</code>.</p>
+        <p>The aim is to show these polynomials can act almost independently on different copies, while the small couplings keep the limit working.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: p(T)v with the shift</h4>
+        <div class="controls">
+          <label for="v11a">a</label><input type="range" id="v11a" min="-3" max="3" step="1" value="1">
+          <label for="v11b">b</label><input type="range" id="v11b" min="-3" max="3" step="1" value="2">
+          <label for="v11c">c</label><input type="range" id="v11c" min="-3" max="3" step="1" value="-1">
+        </div>
+        <div id="v11Rows"></div>
+        <div class="readout" id="v11Out"></div>
+      </div>
+    </section>
+
+    <!-- 11b reach split -->
+    <section class="frame" data-title="Reach and Split">
+      <div class="txt">
+        <div class="eyebrow">Step 12 · Two key properties of every new level</div>
+        <h2>Reach and Split</h2>
+        <p>A new level is D copies in a row, from copy 0 to copy D − 1. The paper proves two things about it (its Lemma 3.2).</p>
+        <p><b>Reach.</b> If a vector <code>v</code> sits mostly in the first copy and <code>w</code> mostly in the last, some polynomial <code>A</code> in <code>I₁</code> carries <code>v</code> along the chain so that <code>Re⟨Av, w⟩ ≥ μ</code>, a fixed positive number.</p>
+        <p><b>Split.</b> Pick any <code>A⁻</code> and <code>A⁺</code> for the old operator. Some polynomial <code>G</code> of the new operator acts like <code>A⁻</code> on the first copy, like <code>A⁺</code> on the last, and almost like 0 in between (error at most 24Lτ).</p>
+        <p class="hint">These are the two properties the final argument uses.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: seven copies in a row</h4>
+        <div class="controls" id="v12bBtns" role="group" aria-label="Property">
+          <button type="button" data-m="0" aria-pressed="true">Reach</button>
+          <button type="button" data-m="1" aria-pressed="false">Split</button>
+        </div>
+        <div class="cells" id="v12bCells"></div>
+        <div class="readout" id="v12bOut"></div>
+      </div>
+    </section>
+
+    <!-- 12 proof -->
+    <section class="frame" data-title="The proof idea">
+      <div class="txt">
+        <div class="eyebrow">Step 13 · The argument (Section 5 of the paper)</div>
+        <h2>Proof by contradiction: Fibers, Splitting, Limit</h2>
+        <p>The paper uses a <span class="t" data-k="contradiction">proof by contradiction</span>. Assume a closed invariant subspace <code>M</code> other than <code>{0}</code> and the whole space exists. Then find a polynomial <code>q</code> for which a certain number must be both 0 and positive.</p>
+        <p>The positive bound is built in three steps. <b>Fibers</b> picks good paths down through the levels. <b>Splitting</b> merges the results into a single polynomial. <b>Limit</b> moves it to the final operator <code>T</code>. Click through them.</p>
+        <p class="hint">Simplified: the paper's constants and error bounds are left out.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: walk through the argument</h4>
+        <div class="controls" id="v12Btns" role="group" aria-label="Step of the argument">
+          <button type="button" data-m="0" aria-pressed="true">Set up</button>
+          <button type="button" data-m="1" aria-pressed="false">Fibers</button>
+          <button type="button" data-m="2" aria-pressed="false">Splitting</button>
+          <button type="button" data-m="3" aria-pressed="false">Limit</button>
+          <button type="button" data-m="4" aria-pressed="false">Contradiction</button>
+        </div>
+        <div class="card" id="v12Card"></div>
+        <div class="readout" id="v12Out"></div>
+      </div>
+    </section>
+
+    <!-- 13 how sure -->
+    <section class="frame" data-title="How sure are we?">
+      <div class="txt">
+        <div class="eyebrow">Step 14 · Checking and context</div>
+        <h2>Machine-checked, not yet expert-checked</h2>
+        <p>The argument was formalized in <span class="t" data-k="lean">Lean 4</span>, following the paper item by item. The files contain no <span class="t" data-k="sorry"><code>sorry</code></span> and declare no new <span class="t" data-k="axiom">axioms</span>. Lean's own kernel accepted it, and so did two external checkers of Lean kernel exports.</p>
+        <p>Formal checking shows the proof follows from the statement as written in Lean. It does not by itself mean mathematicians accept the result. It is a <span class="t" data-k="preprint">preprint</span>, and specialists still need to study it. A file called DEVIATIONS.md lists where the Lean proof differs from the paper's text.</p>
+        <p>Two 2023 preprints by Enflo and Neville claimed the <em>opposite</em> answer. Click through the boxes for details and for how this work relates to OpenAI's earlier <span class="t" data-k="hyper">hyperinvariant</span> result.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: what has been checked? Click each one.</h4>
+        <div class="controls" id="v13Btns" role="group" aria-label="Check">
+          <button type="button" data-m="0" aria-pressed="true">Produced</button>
+          <button type="button" data-m="1" aria-pressed="false">Read by people</button>
+          <button type="button" data-m="2" aria-pressed="false">Lean 4</button>
+          <button type="button" data-m="3" aria-pressed="false">Related work</button>
+          <button type="button" data-m="4" aria-pressed="false">Expert review</button>
+        </div>
+        <div class="card" id="v13Card"></div>
+        <div class="readout" id="v13Out"></div>
+      </div>
+    </section>
+
+    <!-- 13b applications -->
+    <section class="frame" data-title="Real-world uses">
+      <div class="txt">
+        <div class="eyebrow">Step 15 · Where it is used</div>
+        <h2>Whole functions as points in a space</h2>
+        <p>A sound, a wave or a temperature curve has infinitely many values, so it needs infinitely many coordinates. Infinite-dimensional <span class="t" data-k="hilbert">Hilbert spaces</span> give those objects length, right angles and projection.</p>
+        <ul class="uses">
+          <li><b>Quantum mechanics:</b> a particle's state is a wavefunction in L²; position, momentum and energy are <span class="t" data-k="operator">operators</span> on it.</li>
+          <li><b>Signals and audio:</b> the <span class="t" data-k="fourier">Fourier</span> transform is a change of right-angle axes (a <span class="t" data-k="basis">basis</span>). Filtering and compression build on it.</li>
+          <li><b>Simulation:</b> the finite element method for heat, structures and fluids is justified in <span class="t" data-k="sobolev">Sobolev spaces</span>.</li>
+          <li><b>Machine learning:</b> kernel methods work in a <span class="t" data-k="rkhs">reproducing kernel</span> Hilbert space.</li>
+          <li><b>Statistics:</b> least squares and the Kalman filter are projections onto a subspace.</li>
+        </ul>
+        <p class="hint">The invariant subspace problem itself is mostly pure mathematics. Its practical cousin is the <span class="t" data-k="spectral">spectral theorem</span>, used for quantum energy levels and vibration modes.</p>
+      </div>
+      <div class="demo">
+        <h4>Model: rebuild a square wave from n sine pieces</h4>
+        <div class="hint">Each sine piece is one coordinate of the wave. Dashed: the target. Solid: the sum.</div>
+        <div class="controls"><label for="v14n">Sine pieces (n)</label><input type="range" id="v14n" min="1" max="25" step="1" value="3"></div>
+        <svg class="chart" id="v14Chart" viewBox="0 0 460 215" role="img" aria-label="Square wave and its Fourier approximation, with energy per term"></svg>
+        <div class="readout" id="v14Out"></div>
+      </div>
+    </section>
+
+    <!-- 14 summary -->
+    <section class="frame solo" data-title="Summary">
+      <div>
+        <div class="eyebrow">Summary</div>
+        <h2>From arrows to an open problem</h2>
+        <div class="recap" style="margin-top:12px">
+          <div><b>Vectors</b>Arrows you can scale and add.</div>
+          <div><b>Dot product</b>Gives length and right angles.</div>
+          <div><b>ℓ²</b>Infinite lists whose squares add to a finite number.</div>
+          <div><b>Hilbert space</b>Dot product plus no holes.</div>
+          <div><b>Operator</b>A straight-line machine on vectors; bounded means a finite biggest stretch.</div>
+          <div><b>Invariant subspace</b>A closed flat piece the operator never leaves. Zero and everything do not count.</div>
+          <div><b>The reported result</b>An operator on ℓ² with none, built from nilpotent pieces, stacked copies and a limit.</div>
+          <div><b>Status</b>Lean-checked preprint; expert review still to come.</div>
+          <div><b>Real world</b>Quantum states, signals, simulation, kernel methods and estimation all live in Hilbert spaces.</div>
+        </div>
+        <p class="src">Based on a news report and the text of the preprint "A counterexample to the invariant subspace problem on ℓ²" (credited to Claude, Anthropic). This guide explains the ideas and simplifies Section 5 of the paper (constants left out). It does not check the proof. The finite-space fact in step 8, the 90° note in step 7 and the real-world uses in step 15 are added background, not from the report. Numbers in models are illustrative.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="bottom">
+    <button class="nav" id="prev" type="button">← Back</button>
+    <div class="ct" id="ct"></div>
+    <span class="kbd">← → keys</span>
+    <button class="nav primary" id="next" type="button">Next →</button>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+(function(){
+function $(id){return document.getElementById(id);}
+function f(x,d){d=d===undefined?2:d;var p=Math.pow(10,d),r=Math.round(x*p)/p;if(Object.is(r,-0))r=0;return String(r);}
+
+/* ---------- glossary ---------- */
+var G={
+hilbert:["Hilbert space","A vector space with a dot product (so it has length and right angles) and no holes. The flat plane is one; so is ℓ²."],
+nontrivial:["Non-trivial","Not one of the two boring cases: only the point 0, or the whole space."],
+trivial:["Trivial","The two boring cases: just the point 0, and the whole space. Every operator keeps both."],
+closed:["Closed","Contains every point that crowds of its points head toward. A closed set has no holes at its edge."],
+invariant:["Invariant","Kept inside itself by the operator: apply the operator to anything in it and the result is still in it."],
+subspace:["Subspace","A flat piece of a space that goes through the origin. In the plane: a line, the point 0, or the whole plane."],
+vector:["Vector","An arrow from the origin, written as a list of numbers like (3, 2)."],
+origin:["Origin","The starting point where all the numbers are 0."],
+scalar:["Scalar","An ordinary number used to scale a vector."],
+vspace:["Vector space","Any collection of things you can scale and add, and stay inside the collection."],
+dot:["Dot product","Multiply matching numbers of two vectors and add the results. It measures how much they point the same way. In a Hilbert space it is called an inner product."],
+orthogonal:["Orthogonal","At a right angle. Two vectors are orthogonal when their dot product is 0."],
+dimension:["Dimension","The number of independent directions in a space. A line has 1, a plane 2, a room 3."],
+l2:["ℓ² (ell two)","The space of infinite lists of numbers whose squares add up to a finite total. A basic infinite-dimensional Hilbert space."],
+complete:["Complete","No holes: any crowd of points that keeps getting closer together lands on a point that is in the space."],
+operator:["Operator","A machine that turns each vector of a space into another vector of the same space."],
+linear:["Linear","Obeys the straight-line rule: T(2v) = 2·T(v) and T(u + v) = T(u) + T(v)."],
+bounded:["Bounded","Cannot stretch any vector by more than a fixed amount."],
+norm:["Norm","Two meanings: the length of a vector, and for an operator, its biggest stretch factor over all vectors."],
+separable:["Separable","The space can be approached by a countable list of points, like ℓ². It is a standard condition in the problem."],
+banach:["Banach space","A complete space with a notion of length but not necessarily right angles. Hilbert spaces are special Banach spaces."],
+enflo:["Per Enflo","Mathematician who found an operator with no non-trivial invariant subspace on a certain Banach space."],
+read:["Charles Read","Mathematician who also found such operators on Banach spaces."],
+nilpotent:["Nilpotent","An operator that, applied enough times, turns every vector into zero."],
+orthosum:["Orthogonal sum","Placing spaces side by side so that any vector of one is at a right angle to any vector of another."],
+perturbation:["Perturbation","A small change to something, here to the operator, controlled so it stays tiny."],
+limit:["Limit","The value a sequence gets closer and closer to."],
+polynomial:["Polynomial","A sum of powers with weights, like a + b·x + c·x². For an operator T, x is replaced by T."],
+contradiction:["Proof by contradiction","Assume the opposite of what you want, show it forces something impossible, and conclude the opposite is false."],
+lean:["Lean 4","A proof assistant: software in which a proof is written precisely and the computer checks each step."],
+preprint:["Preprint","A paper shared publicly before independent experts have reviewed it."],
+hyper:["Hyperinvariant subspace","A subspace kept by every operator that commutes with the given one. A related but different question."],
+fourier:["Fourier series","Writing a wave as a sum of plain sine and cosine waves of different frequencies. The weights are the wave's coordinates."],
+basis:["Orthonormal basis","A set of unit-length arrows at right angles to each other, used as the axes of a space. Every vector is a sum of them with weights."],
+sobolev:["Sobolev space","A Hilbert space of functions whose size and slopes both have finite energy. Used to prove that equations of physics have solutions."],
+rkhs:["Reproducing kernel Hilbert space","A Hilbert space of functions in which a kernel (a similarity score) acts as a dot product. It is the idea behind kernel methods in machine learning."],
+spectral:["Spectral theorem","Says that certain operators split into independent pieces, each just a stretch along its own axis. In finite spaces these are eigenvalues and eigenvectors."],
+cyclic:["Cyclic vector","A vector e whose repeated images e, T(e), T(T(e)), … together reach every direction of the space."],
+ah:["Argyros–Haydon space","A Banach space built in 2011 on which every bounded operator has a non-trivial closed invariant subspace."],
+lomonosov:["Lomonosov's theorem","Any non-scalar operator that commutes with a nonzero compact operator has a non-trivial closed invariant subspace (even a hyperinvariant one)."],
+compact:["Compact operator","An operator that squeezes any bounded set into one that is almost finite-dimensional, so it behaves much like a matrix."],
+axiom:["Axiom","A starting assumption accepted without proof. Fewer extra axioms means fewer places to hide a mistake."],
+sorry:["sorry","Lean's keyword for a proof step left out. A file with none has no unfinished steps."]
+};
+var tip=$("tip");
+document.querySelectorAll(".t[data-k]").forEach(function(el){
+  var g=G[el.dataset.k]; if(!g)return;
+  el.setAttribute("tabindex","0"); el.setAttribute("aria-label",el.textContent+": "+g[1]);
+});
+function show(el){
+  var g=G[el.dataset.k]; if(!g)return;
+  tip.innerHTML="<b></b><span></span>"; tip.firstChild.textContent=g[0]; tip.lastChild.textContent=g[1];
+  tip.classList.add("on");
+  var r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+  var x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2));
+  var y=r.top-h-8; if(y<8)y=r.bottom+8;
+  tip.style.left=x+"px"; tip.style.top=y+"px";
+}
+function hide(){tip.classList.remove("on");}
+function termOf(e){return e.target.closest&&e.target.closest(".t[data-k]");}
+document.addEventListener("mouseover",function(e){var t=termOf(e); if(t)show(t);});
+document.addEventListener("mouseout",function(e){if(termOf(e))hide();});
+document.addEventListener("focusin",function(e){var t=termOf(e); if(t)show(t);});
+document.addEventListener("focusout",hide);
+document.addEventListener("click",function(e){var t=termOf(e); if(t)show(t); else hide();});
+
+/* ---------- deck navigation ---------- */
+var frames=[].slice.call(document.querySelectorAll(".frame")), cur=0, prog=$("prog");
+frames.forEach(function(fr,i){
+  var b=document.createElement("button"); b.type="button"; b.title=(i+1)+". "+fr.dataset.title;
+  b.setAttribute("aria-label","Go to frame "+(i+1)+": "+fr.dataset.title);
+  b.onclick=function(){go(i);}; prog.appendChild(b);
+});
+function go(i,noHash){
+  cur=Math.max(0,Math.min(frames.length-1,i));
+  frames.forEach(function(fr,k){fr.classList.toggle("on",k===cur);});
+  [].forEach.call(prog.children,function(b,k){
+    if(k===cur)b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
+    b.classList.toggle("done",k<cur);
+  });
+  $("ct").innerHTML="<b>"+(cur+1)+"</b> / "+frames.length+" · "+frames[cur].dataset.title;
+  $("prev").disabled=cur===0; $("next").disabled=cur===frames.length-1;
+  frames[cur].scrollTop=0; hide();
+  if(!noHash){try{history.replaceState(null,"","#step-"+(cur+1));}catch(e){}}
+}
+$("prev").onclick=function(){go(cur-1);};
+$("next").onclick=function(){go(cur+1);};
+document.addEventListener("keydown",function(e){
+  var tg=e.target.tagName; if(tg==="INPUT"||tg==="SELECT"||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==="ArrowRight"||e.key==="PageDown"){go(cur+1);e.preventDefault();}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){go(cur-1);e.preventDefault();}
+  else if(e.key==="Home"){go(0);}
+  else if(e.key==="End"){go(frames.length-1);}
+  else if(e.key==="Escape")hide();
+});
+document.querySelectorAll("[data-go]").forEach(function(b){b.onclick=function(){go(+b.dataset.go);};});
+function fromHash(){var m=/^#step-(\d+)$/.exec(location.hash); go(m?+m[1]-1:0,true);}
+addEventListener("hashchange",fromHash);
+
+/* ---------- plane helpers ---------- */
+function arrow(x1,y1,x2,y2,color,dash){
+  var dx=x2-x1,dy=y2-y1,L=Math.sqrt(dx*dx+dy*dy); if(L<0.05)return "";
+  var ux=dx/L,uy=dy/L,hs=0.45,bx=x2-ux*hs,by=y2-uy*hs,px=-uy*0.2,py=ux*0.2;
+  return '<g style="color:var('+color+')"><line x1="'+x1+'" y1="'+y1+'" x2="'+bx+'" y2="'+by+'" stroke="currentColor" stroke-width="0.11"'+(dash?' stroke-dasharray="0.3 0.25"':'')+'/><polygon fill="currentColor" points="'+x2+','+y2+' '+(bx+px)+','+(by+py)+' '+(bx-px)+','+(by-py)+'"/></g>';
+}
+function plane(inner,label){
+  var g="";
+  for(var i=-5;i<=5;i++){
+    var ax=i===0;
+    g+='<line x1="'+i+'" y1="-6" x2="'+i+'" y2="6" stroke="'+(ax?'var(--muted)':'var(--line)')+'" stroke-width="'+(ax?0.07:0.04)+'"/>';
+    g+='<line x1="-6" y1="'+i+'" x2="6" y2="'+i+'" stroke="'+(ax?'var(--muted)':'var(--line)')+'" stroke-width="'+(ax?0.07:0.04)+'"/>';
+  }
+  return '<svg class="plane" viewBox="-6 -6 12 12" role="img" aria-label="'+label+'"><g transform="scale(1,-1)">'+g+inner+'</g></svg>';
+}
+function mkButtons(id,names,onpick,start){
+  var box=$(id), cur=start||0;
+  box.innerHTML="";
+  names.forEach(function(n,i){
+    var b=document.createElement("button"); b.type="button"; b.textContent=n; b.dataset.m=i;
+    b.onclick=function(){cur=i;sync();onpick(i);}; box.appendChild(b);
+  });
+  function sync(){[].forEach.call(box.children,function(b,i){b.setAttribute("aria-pressed",String(i===cur));});}
+  sync(); return {set:function(i){cur=i;sync();}};
+}
+function bindGroup(id,onpick){
+  var btns=document.querySelectorAll("#"+id+" button");
+  btns.forEach(function(b){b.onclick=function(){
+    btns.forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});
+    onpick(+b.dataset.m);
+  };});
+}
+
+/* ---------- 1 vectors ---------- */
+var v1Mode=1;
+function v1(){
+  var x=+$("v1x").value,y=+$("v1y").value,s=+$("v1s").value,inner="",out="";
+  if(v1Mode===0){
+    inner=arrow(0,0,x,y,"--accent");
+    out="<div>a = ("+f(x)+", "+f(y)+"): "+f(x)+" right, "+f(y)+" up.</div>";
+  }else if(v1Mode===1){
+    inner=arrow(0,0,s*x,s*y,"--bad",true)+arrow(0,0,x,y,"--accent");
+    out="<div>a = ("+f(x)+", "+f(y)+")</div><div>s × a = "+f(s)+" × ("+f(x)+", "+f(y)+") = ("+f(s*x)+", "+f(s*y)+")</div><div>Same line; a negative s flips the direction.</div>";
+  }else{
+    var bx=2,by=-1.5;
+    inner=arrow(0,0,x,y,"--accent")+arrow(x,y,x+bx,y+by,"--warn",true)+arrow(0,0,bx,by,"--warn")+arrow(0,0,x+bx,y+by,"--good");
+    out="<div>a + b = ("+f(x)+" + "+f(bx)+", "+f(y)+" + "+f(by)+") = ("+f(x+bx)+", "+f(y+by)+")</div><div>Green: the sum. Add the matching numbers.</div>";
+  }
+  $("v1Plane").innerHTML=plane(inner,"Plane with arrows"); $("v1Out").innerHTML=out;
+}
+bindGroup("v1Mode",function(m){v1Mode=m;v1();});
+["v1x","v1y","v1s"].forEach(function(id){$(id).addEventListener("input",v1);}); v1();
+
+/* ---------- 2 length & dot ---------- */
+function v2(){
+  var th=+$("v2a").value*Math.PI/180,bx=3*Math.cos(th),by=3*Math.sin(th),d=4*bx;
+  if(Math.abs(d)<1e-9)d=0;
+  var perp=Math.abs(d)<0.05;
+  $("v2Plane").innerHTML=plane(arrow(0,0,4,0,"--accent")+arrow(0,0,bx,by,perp?"--good":"--warn"),"Two arrows");
+  $("v2Out").innerHTML="<div>a = (4, 0), length √(4² + 0²) = 4</div><div>b = ("+f(bx)+", "+f(by)+"), length 3</div><div>a·b = 4×"+f(bx)+" + 0×"+f(by)+" = "+f(d)+"</div><div>"+(perp?'<span class="badge ok">dot product 0: right angle</span>':'<span class="badge open">not a right angle</span>')+"</div>";
+}
+$("v2a").addEventListener("input",v2); $("v2snap").onclick=function(){$("v2a").value=90;v2();}; v2();
+
+/* ---------- 3 many numbers ---------- */
+var V3=[3,-1,2,4,-2,1,0.5,-3,2,1,-1,2];
+function v3(){
+  var n=+$("v3n").value,h1="",h2="",sum=0,terms=[];
+  for(var i=0;i<n;i++){var sq=V3[i]*V3[i];sum+=sq;terms.push(f(sq));
+    h1+='<div class="cell acc">'+f(V3[i])+'</div>';h2+='<div class="cell wrn">'+f(sq)+'</div>';}
+  $("v3List").innerHTML=h1;$("v3Sq").innerHTML=h2;
+  $("v3Out").innerHTML="<div>n = "+n+" numbers: "+(n===1?"a line":n===2?"a flat page":n===3?"a room":"a space you cannot draw")+"</div><div>sum of squares = "+terms.join(" + ")+" = "+f(sum)+"</div><div>length = √"+f(sum)+" ≈ "+f(Math.sqrt(sum))+"</div>";
+}
+$("v3n").addEventListener("input",v3); v3();
+
+/* ---------- 4 infinite lists ---------- */
+var SEQ=[
+ {sq:function(k){return Math.pow(0.25,k-1);},lim:4/3,txt:"1, 1/2, 1/4, 1/8 …"},
+ {sq:function(k){return 1/(k*k);},lim:Math.PI*Math.PI/6,txt:"1, 1/2, 1/3, 1/4 …"},
+ {sq:function(k){return 1;},lim:null,txt:"1, 1, 1, 1 …"},
+ {sq:function(k){return 1/k;},lim:null,txt:"1, 1/√2, 1/√3 …"}];
+var v4m=0;
+function v4(){
+  var s=SEQ[v4m],N=+$("v4n").value,pts=[],tot=0,S=[],i;
+  for(i=1;i<=400;i++){tot+=s.sq(i);S[i]=tot;}
+  var ymax=s.lim?s.lim*1.2:S[400]*1.05, W=460,H=190,L=40,R=10,T=10,B=26;
+  function X(k){return L+(k-1)/399*(W-L-R);} function Y(v){return H-B-v/ymax*(H-B-T);}
+  for(i=1;i<=N;i++)pts.push(f(X(i),1)+","+f(Y(S[i]),1));
+  var svg='<line x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-R)+'" y2="'+(H-B)+'" stroke="var(--muted)"/><line x1="'+L+'" y1="'+T+'" x2="'+L+'" y2="'+(H-B)+'" stroke="var(--muted)"/>';
+  svg+='<text x="'+L+'" y="'+(H-8)+'">1</text><text x="'+(W-R-18)+'" y="'+(H-8)+'">400</text><text x="4" y="'+(H-B)+'">0</text><text x="4" y="'+(T+8)+'">'+f(ymax)+'</text>';
+  if(s.lim)svg+='<line x1="'+L+'" y1="'+f(Y(s.lim),1)+'" x2="'+(W-R)+'" y2="'+f(Y(s.lim),1)+'" stroke="var(--good)" stroke-dasharray="5 4"/><text x="'+(W-R-150)+'" y="'+(f(Y(s.lim),1)-4)+'" style="fill:var(--good)">limit '+f(s.lim,3)+'</text>';
+  svg+='<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="'+pts.join(" ")+'"/><circle cx="'+f(X(N),1)+'" cy="'+f(Y(S[N]),1)+'" r="4" fill="var(--warn)"/>';
+  $("v4Chart").innerHTML=svg;
+  $("v4Out").innerHTML="<div>List: "+s.txt+"</div><div>Squares added after "+N+" terms: "+f(S[N],3)+"</div><div>"+(s.lim?'<span class="badge ok">settles near '+f(s.lim,3)+': in ℓ²</span>':'<span class="badge no">keeps growing forever: not in ℓ²</span>')+"</div>";
+}
+bindGroup("v4Btns",function(m){v4m=m;v4();}); $("v4n").addEventListener("input",v4); v4();
+
+/* ---------- 5 no holes ---------- */
+var v5w=0;
+function v5(){
+  var k=+$("v5k").value,p=Math.pow(10,k),v=Math.floor(Math.PI*p)/p,W=460;
+  function X(x){return 20+(x-3)/0.2*420;}
+  var svg='<line x1="20" y1="55" x2="440" y2="55" stroke="var(--muted)"/><text x="14" y="78">3</text><text x="420" y="78">3.2</text>';
+  svg+='<circle cx="'+f(X(v),1)+'" cy="55" r="6" fill="var(--accent)"/>';
+  if(v5w===0)svg+='<circle cx="'+f(X(Math.PI),1)+'" cy="55" r="9" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="3 3"/><text x="'+(f(X(Math.PI),1)-12)+'" y="30" style="fill:var(--bad)">hole</text>';
+  else svg+='<circle cx="'+f(X(Math.PI),1)+'" cy="55" r="5" fill="var(--good)"/><text x="'+(f(X(Math.PI),1)-4)+'" y="30" style="fill:var(--good)">π</text>';
+  $("v5Chart").innerHTML=svg;
+  $("v5Out").innerHTML="<div>Current fraction: "+v.toFixed(k)+" &nbsp; (distance to π: "+(Math.PI-v).toExponential(1)+")</div><div>"+(v5w===0?'<span class="badge no">The crowd heads for π, which is not in this world: a hole</span>':'<span class="badge ok">The crowd lands on π, which is in this world: no hole</span>')+"</div>";
+}
+bindGroup("v5World",function(m){v5w=m;v5();}); $("v5k").addEventListener("input",v5); v5();
+
+/* ---------- operators (6 and 7) ---------- */
+var OPS=[[2,0,0,1],[0.5,0,0,0.5],[0,-1,1,0],[1,1,0,1]], OPN=["Stretch sideways ×2","Shrink to half","Turn 90°","Slant (shear)"];
+var FORM=["T(x, y) = (2x, y)","T(x, y) = (x/2, y/2)","T(x, y) = (−y, x)","T(x, y) = (x + y, y)"];
+var MAT=["[[2, 0], [0, 1]]","[[½, 0], [0, ½]]","[[0, −1], [1, 0]]","[[1, 1], [0, 1]]"];
+function T(o,x,y){var m=OPS[o];return [m[0]*x+m[1]*y,m[2]*x+m[3]*y];}
+var op6=2,op7=0;
+function normOf(o){var best=0;for(var a=0;a<720;a++){var t=a*Math.PI/360,r=T(o,Math.cos(t),Math.sin(t)),l=Math.hypot(r[0],r[1]);if(l>best)best=l;}return best;}
+function v6(){
+  var t=+$("v6a").value*Math.PI/180,x=Math.cos(t),y=Math.sin(t),r=T(op6,x,y),l=Math.hypot(r[0],r[1]);
+  var c1=[],c2=[];
+  for(var a=0;a<=64;a++){var u=a/64*2*Math.PI,q=T(op6,Math.cos(u),Math.sin(u));c1.push(f(Math.cos(u)*2,3)+","+f(Math.sin(u)*2,3));c2.push(f(q[0]*2,3)+","+f(q[1]*2,3));}
+  var inner='<polyline fill="none" stroke="var(--accent)" stroke-width="0.05" points="'+c1.join(" ")+'"/><polyline fill="none" stroke="var(--warn)" stroke-width="0.05" stroke-dasharray="0.2 0.2" points="'+c2.join(" ")+'"/>'+arrow(0,0,2*x,2*y,"--accent")+arrow(0,0,2*r[0],2*r[1],"--warn");
+  $("v6Plane").innerHTML=plane(inner,"Operator acting on the unit circle (drawn at double size)");
+  var nm=normOf(op6),v2x=T(op6,2*x,2*y);
+  $("v6Out").innerHTML="<div>Formula: "+FORM[op6]+"</div><div>Matrix [[a, b], [c, d]]: "+MAT[op6]+"</div><div>Here v = ("+f(x)+", "+f(y)+") gives T(v) = ("+f(r[0])+", "+f(r[1])+").</div><div>Input v has length 1. Output T(v) has length "+f(l,3)+".</div><div>Straight-line rule: T(2v) = ("+f(v2x[0])+", "+f(v2x[1])+") and 2·T(v) = ("+f(2*r[0])+", "+f(2*r[1])+"). Equal.</div><div>Biggest stretch in any direction (the norm): "+f(nm,3)+" "+(nm<=1.0001?'<span class="badge ok">never longer: norm ≤ 1</span>':'<span class="badge open">can get longer</span>')+"</div><div class=\"hint\">Circles are drawn at double size. Blue: inputs. Dashed orange: outputs.</div>";
+}
+mkButtons("v6Ops",OPN,function(i){op6=i;v6();},op6); $("v6a").addEventListener("input",v6); v6();
+
+var WORKTXT=["the sideways line (0°) and the up line (90°)","every line","no line in this flat plane","only the sideways line (0°)"];
+var FIRST=[0,0,null,0];
+function v7(){
+  var ph=+$("v7a").value*Math.PI/180,x=Math.cos(ph),y=Math.sin(ph),r=T(op7,2*x,2*y);
+  var tl=Math.hypot(r[0],r[1]),cr=tl<1e-9?0:(2*x*r[1]-2*y*r[0])/(2*tl);
+  var on=Math.abs(cr)<1e-9;
+  var inner='<line x1="'+f(-9*x,3)+'" y1="'+f(-9*y,3)+'" x2="'+f(9*x,3)+'" y2="'+f(9*y,3)+'" stroke="var(--accent)" stroke-width="0.07" stroke-dasharray="0.35 0.2"/>'+arrow(0,0,2*x,2*y,"--accent")+arrow(0,0,r[0],r[1],on?"--good":"--warn");
+  $("v7Plane").innerHTML=plane(inner,"Line and operator image");
+  $("v7Out").innerHTML="<div>Formula: "+FORM[op7]+" &nbsp; matrix "+MAT[op7]+"</div><div>v lies on the line. T(v) = ("+f(r[0])+", "+f(r[1])+").</div><div>"+(on?'<span class="badge ok">T(v) stays on the line: this line is invariant</span>':'<span class="badge no">T(v) leaves the line</span>')+"</div><div>Lines that work for this machine: "+WORKTXT[op7]+".</div>"+(op7===2?'<div class="hint">With ordinary numbers a 90° turn has none. The real problem uses complex numbers, where every operator on a finite space has one.</div>':"");
+  $("v7jump").disabled=FIRST[op7]===null;
+}
+mkButtons("v7Ops",OPN,function(i){op7=i;v7();},op7);
+$("v7a").addEventListener("input",v7); $("v7jump").onclick=function(){if(FIRST[op7]!==null){$("v7a").value=FIRST[op7];v7();}}; v7();
+
+/* ---------- 8 question ---------- */
+var V8=[
+ {s:"ok",b:"Always yes (added background)",t:"With complex numbers, every operator on a finite-dimensional space of dimension 2 or more has a non-trivial invariant subspace. This is a standard fact, not from the report."},
+ {s:"no",b:"No, for some operators",t:"Enflo and Read built operators with none on certain Banach spaces; Read's examples include one on ℓ¹. But on the Argyros–Haydon space every bounded operator has one. So on Banach spaces the answer depends on the space."},
+ {s:"open",b:"Reported: no (unreviewed)",t:"Open for decades. The report says a new operator on ℓ² has only the zero subspace and the whole space as closed invariant subspaces. Experts have yet to review it."}];
+function v8(m){var d=V8[m];$("v8Card").innerHTML='<span class="badge '+d.s+'">'+d.b+'</span><p style="margin:8px 0 0">'+d.t+'</p>';
+  $("v8Out").textContent=["Question: does a non-trivial invariant subspace always exist?  Finite: yes.","Banach: not always (Enflo, Read).","Hilbert: reported not always."][m];}
+bindGroup("v8Btns",v8); v8(0);
+
+/* ---------- 9 nilpotent ---------- */
+var VEC=[5,3,8,2,6,4,7,1], v9state=null, v9count=0, v9cyc=false;
+function v9reset(){var n=+$("v9n").value;v9state=v9cyc?VEC.slice(0,n).map(function(_,i){return i===0?1:0;}):VEC.slice(0,n);v9count=0;v9draw();}
+function v9draw(){
+  var allz=v9state.every(function(x){return x===0;}),msg;
+  $("v9Cells").innerHTML=v9state.map(function(x){return '<div class="cell '+(x===0?"zero":"acc")+'">'+x+'</div>';}).join("");
+  if(allz)msg='<span class="badge ok">All zero after '+v9count+' applications: nilpotent</span>';
+  else if(v9cyc)msg="The 1 is now in slot "+(v9count+1)+". The images e, Te, T²e, … are different unit directions, so together they reach every direction: e is a cyclic vector.";
+  else msg="Each press slides everything one slot right and puts 0 at the front.";
+  $("v9Out").innerHTML="<div>Applications so far: "+v9count+"</div><div>"+msg+"</div>";
+  $("v9step").disabled=allz;
+  $("v9e").setAttribute("aria-pressed",String(v9cyc));
+}
+$("v9step").onclick=function(){v9state=[0].concat(v9state.slice(0,-1));v9count++;v9draw();};
+$("v9reset").onclick=v9reset; $("v9n").onchange=v9reset;
+$("v9e").onclick=function(){v9cyc=!v9cyc;v9reset();}; v9reset();
+
+/* ---------- 10 stacking ---------- */
+var v10lk=false;
+function v10(){
+  var L=+$("v10l").value,d=1,h="",k,i,dims=["1"];
+  h+='<div class="lvl"><div class="lab">Level 0 · dim 1</div><div class="blocks"><div class="blk e0 e1"></div></div></div>';
+  for(k=1;k<=L;k++){
+    var D=2*d+1,idxs=[],b="";
+    if(D<=11){for(i=0;i<D;i++)idxs.push(i);}else{for(i=0;i<5;i++)idxs.push(i);idxs.push(-1);for(i=D-5;i<D;i++)idxs.push(i);}
+    idxs.forEach(function(ix,n){
+      if(ix===-1){b+='<span class="hint">… '+(D-10)+' more …</span>';return;}
+      b+='<div class="blk'+(ix===0?" e0":ix===D-1?" e1":"")+'"></div>';
+      if(v10lk&&n<idxs.length-1&&idxs[n+1]!==-1&&ix!==-1)b+='<span class="lnk">~</span>';
+    });
+    d=d*D; dims.push(String(d));
+    h+='<div class="lvl"><div class="lab">Level '+k+' · '+D+' copies · dim '+d+'</div><div class="blocks">'+b+'</div></div>';
+  }
+  $("v10Stack").innerHTML=h;
+  $("v10Out").innerHTML="<div>Each level has at least 2d + 1 copies of the one before (d = its dimension).</div><div>Smallest dimensions: "+dims.join(" → ")+"</div>"+(v10lk?"<div>~ marks a tiny link joining neighbouring copies.</div>":"");
+  $("v10lk").setAttribute("aria-pressed",String(v10lk));
+}
+$("v10l").addEventListener("input",v10);
+$("v10lk").onclick=function(){v10lk=!v10lk;v10();}; v10();
+
+/* ---------- 11 polynomials ---------- */
+function v11(){
+  var a=+$("v11a").value,b=+$("v11b").value,c=+$("v11c").value,v=[1,2,3,4,5];
+  var t1=[0].concat(v.slice(0,-1)),t2=[0].concat(t1.slice(0,-1)),res=v.map(function(_,i){return a*v[i]+b*t1[i]+c*t2[i];});
+  function row(lab,arr,cls){return '<div class="rowlab">'+lab+'</div><div class="cells">'+arr.map(function(x){return '<div class="cell '+cls+'">'+x+'</div>';}).join("")+'</div>';}
+  $("v11Rows").innerHTML=row("v",v,"acc")+row("T(v): shifted once",t1,"acc")+row("T(T(v)): shifted twice",t2,"acc")+row("a·v + b·T(v) + c·T(T(v))",res,"gd");
+  $("v11Out").innerHTML="<div>Weights: a = "+a+", b = "+b+", c = "+c+"</div><div>Position 3: "+a+"×3 + "+b+"×2 + "+c+"×1 = "+res[2]+"</div>";
+}
+["v11a","v11b","v11c"].forEach(function(id){$(id).addEventListener("input",v11);}); v11();
+
+/* ---------- 12 proof ---------- */
+var V12=[
+ {h:"Set up",t:"Suppose M is a closed invariant subspace with {0} ≠ M ≠ ℓ². Pick a unit vector ξ inside M and a unit vector ζ at a right angle to M. For every polynomial q, q(T)ξ stays inside M, and ζ is at a right angle to M, so ⟨q(T)ξ, ζ⟩ = 0. Plan: find a q that makes this number positive."},
+ {h:"Fibers",t:"Work at a high level N with v and w, the parts of ξ and ζ that live at level N. Step down level by level, each time keeping either the first copy or the last copy. Each sequence s of these choices is a fiber V^s. A counting argument (Chebyshev) shows that for at least half of the sequences the fibers keep v and w large enough for Reach to apply. Reach then gives a polynomial A^s per sequence. Averaging them gives C with Re⟨Cv, w⟩ ≥ μ/2."},
+ {h:"Splitting",t:"C averages many different polynomials, one per fiber. Splitting shows a single polynomial A of the level-N operator comes within a tiny distance ρ of C. It goes up the levels by induction, using Split at each level. Each level adds a small error γ, and the total stays small."},
+ {h:"Limit",t:"Write A as q(T_N) for a polynomial q. The final operator T differs from T_N by at most 2τ, so q(T) is almost the same as A. As N grows the errors vanish, and Re⟨q(T)ξ, ζ⟩ ≥ μ/4 − δ_N, which is positive for large N."},
+ {h:"Contradiction",t:"But the set-up says ⟨q(T)ξ, ζ⟩ = 0 for every polynomial q. A positive number cannot be 0. So no such M exists: only {0} and ℓ² are closed invariant subspaces of T."}];
+function v12(m){
+  var d=V12[m];$("v12Card").innerHTML='<b>'+(m+1)+'. '+d.h+'</b><p style="margin:6px 0 0">'+d.t+'</p>';
+  $("v12Out").innerHTML="<div>Simplified from Section 5 of the paper. Constants and error bounds are left out.</div>";
+}
+bindGroup("v12Btns",v12); v12(0);
+
+var v12b=0;
+function v12bDraw(){
+  var labs=v12b===0?["v","","","","","","w"]:["A−","0","0","0","0","0","A+"];
+  $("v12bCells").innerHTML=labs.map(function(x,i){return '<div class="cell '+(i===0?"wrn":i===6?"gd":"acc")+'">'+(x===""?"·":x)+'</div>';}).join("");
+  $("v12bOut").innerHTML=v12b===0
+    ? "<div>Reach: v lives mostly in the first copy, w mostly in the last.</div><div>Some polynomial A (starts with a t² factor, norm ≤ 1) carries v along the chain so that Re⟨Av, w⟩ ≥ μ &gt; 0.</div>"
+    : "<div>Split: pick any A− and A+ for the old operator.</div><div>Some polynomial G of the new operator acts like A− on the first copy, like A+ on the last copy, and almost like 0 in between (error ≤ 24Lτ).</div>";
+}
+bindGroup("v12bBtns",function(m){v12b=m;v12bDraw();}); v12bDraw();
+
+/* ---------- 13 how sure ---------- */
+var V13=[
+ {s:"ok",b:"Produced",t:"Per the paper's AI usage statement, an internal Claude research model inside Claude Tag produced the proof on 14 November 2026."},
+ {s:"ok",b:"Read by people",t:"Anthropic researchers read and confirmed the argument and worked with Claude to improve the presentation."},
+ {s:"ok",b:"Lean 4",t:"Formalized in Lean 4 on top of Mathlib (Lean 4.34.1, Mathlib commit d13f23b7). No sorry, no declared axioms; the theorems depend only on the standard axioms propext, Classical.choice and Quot.sound. The main Lean theorem is IspMinimal.exists_no_invariant_subspace. Two external checkers of Lean kernel exports, con-leche and its Rust port con-ron, accepted the export. Some differences from the paper's text (for example T is built as a strong limit, not a norm limit) are recorded in DEVIATIONS.md."},
+ {s:"info",b:"Related work",t:"On 5 November 2026 Claude read a construction from OpenAI's October 2026 result on hyperinvariant subspaces and took inspiration: both build an operator from shift-like blocks whose invariant subspaces form a chain. OpenAI's construction separates blocks with projections that commute with the operator, which an operator with no invariant subspaces cannot have. This paper couples copies by small perturbations instead, so polynomials in T can still act almost independently on them. In 2023, Enflo and Neville announced the opposite conclusion in two preprints."},
+ {s:"open",b:"Still to come",t:"Independent acceptance by mathematicians. Formal verification alone does not establish it. Specialists still need to study the preprint."}];
+function v13(m){var d=V13[m];$("v13Card").innerHTML='<span class="badge '+d.s+'">'+d.b+'</span><p style="margin:8px 0 0">'+d.t+'</p>';
+  $("v13Out").textContent=m<3?"Done, according to the paper.":m===3?"Context, not a check.":"Not done yet.";}
+bindGroup("v13Btns",v13); v13(0);
+
+/* ---------- 14 Fourier square wave ---------- */
+function v14(){
+  var N=+$("v14n").value,W=460,L=10,R=10,mid=72,A=52,i,k;
+  function X(x){return L+x/(2*Math.PI)*(W-L-R);} function Y(v){return mid-v*A;}
+  var tgt='M'+f(X(0),1)+','+f(Y(1),1)+' L'+f(X(Math.PI),1)+','+f(Y(1),1)+' L'+f(X(Math.PI),1)+','+f(Y(-1),1)+' L'+f(X(2*Math.PI),1)+','+f(Y(-1),1);
+  var pts=[];
+  for(i=0;i<=300;i++){var x=i/300*2*Math.PI,s=0;for(k=1;k<=N;k++)s+=Math.sin((2*k-1)*x)/(2*k-1);s*=4/Math.PI;pts.push(f(X(x),1)+','+f(Y(s),1));}
+  var svg='<line x1="'+L+'" y1="'+mid+'" x2="'+(W-R)+'" y2="'+mid+'" stroke="var(--line)"/>';
+  svg+='<path d="'+tgt+'" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/>';
+  svg+='<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="'+pts.join(' ')+'"/>';
+  var bw=(W-L-R)/25,base=206,cap=0;
+  for(k=1;k<=25;k++){var e=(8/(Math.PI*Math.PI))/((2*k-1)*(2*k-1)),h=e*50;if(k<=N)cap+=e;
+    svg+='<rect x="'+f(L+(k-1)*bw+2,1)+'" y="'+f(base-h,1)+'" width="'+f(bw-4,1)+'" height="'+f(Math.max(h,1),1)+'" fill="'+(k<=N?'var(--accent)':'var(--line)')+'"/>';}
+  svg+='<text x="'+L+'" y="152">energy carried by each sine piece (taller = more)</text>';
+  $("v14Chart").innerHTML=svg;
+  $("v14Out").innerHTML='<div>'+N+' sine piece'+(N>1?'s':'')+' = a list of '+N+' numbers (the wave\'s coordinates).</div><div>Energy captured: '+f(cap*100,1)+'%. Missing: '+f((1-cap)*100,1)+'%.</div><div>With infinitely many pieces the total reaches 100%. The infinite list of coordinates has squares that add to a finite number, so it lives in ℓ².</div>';
+}
+$("v14n").addEventListener("input",v14); v14();
+
+/* ---------- 7b test subspace + invariant ---------- */
+var E=1e-9;
+var SH=[
+ {n:"Line y = x",has:function(x,y){return Math.abs(y-x)<E;},u:[1,1],v:[3,3],d:"line",p:[-9,-9,9,9]},
+ {n:"Sideways line y = 0",has:function(x,y){return Math.abs(y)<E;},u:[2,0],v:[3,0],d:"line",p:[-9,0,9,0]},
+ {n:"Line y = x + 1",has:function(x,y){return Math.abs(y-x-1)<E;},u:[0,1],v:[2,3],d:"line",p:[-9,-8,9,10]},
+ {n:"Circle, radius 3",has:function(x,y){return Math.abs(x*x+y*y-9)<E;},u:[3,0],v:[0,3],d:"circle"},
+ {n:"Top-right quarter",has:function(x,y){return x>-E&&y>-E;},u:[1,2],v:[3,1],d:"quarter"}];
+var sh7=0,op7b=0;
+function yn(b){return b?'<span class="badge ok">yes</span>':'<span class="badge no">no</span>';}
+function v7b(){
+  var S=SH[sh7],u=S.u,v=S.v,inner="";
+  if(S.d==="line")inner='<line x1="'+S.p[0]+'" y1="'+S.p[1]+'" x2="'+S.p[2]+'" y2="'+S.p[3]+'" stroke="var(--accent)" stroke-width="0.12" opacity="0.55"/>';
+  else if(S.d==="circle")inner='<circle cx="0" cy="0" r="3" fill="none" stroke="var(--accent)" stroke-width="0.12" opacity="0.55"/>';
+  else inner='<polygon points="0,0 6,0 6,6 0,6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="0.08" opacity="0.8"/>';
+  var u2=[2*u[0],2*u[1]],mu=[-u[0],-u[1]],sum=[u[0]+v[0],u[1]+v[1]];
+  var c0=S.has(0,0),c2=S.has(u2[0],u2[1]),c3=S.has(mu[0],mu[1]),c4=S.has(sum[0],sum[1]);
+  var isSub=c0&&c2&&c3&&c4;
+  var tu=T(op7b,u[0],u[1]),tv=T(op7b,v[0],v[1]),i1=S.has(tu[0],tu[1]),i2=S.has(tv[0],tv[1]);
+  inner+=arrow(0,0,u[0],u[1],"--accent")+arrow(0,0,v[0],v[1],"--accent");
+  if(isSub)inner+=arrow(0,0,tu[0],tu[1],i1?"--good":"--bad",true)+arrow(0,0,tv[0],tv[1],i2?"--good":"--bad",true);
+  $("v7bPlane").innerHTML=plane(inner,"Shape with test vectors");
+  var out="<div>u = ("+f(u[0])+", "+f(u[1])+"), v = ("+f(v[0])+", "+f(v[1])+")</div>"+
+   "<div>0 in it? "+yn(c0)+" &nbsp; 2u = ("+f(u2[0])+", "+f(u2[1])+") in it? "+yn(c2)+"</div>"+
+   "<div>−u = ("+f(mu[0])+", "+f(mu[1])+") in it? "+yn(c3)+" &nbsp; u + v = ("+f(sum[0])+", "+f(sum[1])+") in it? "+yn(c4)+"</div>"+
+   "<div>Subspace: "+yn(isSub)+"</div>";
+  if(isSub)out+="<div>"+FORM[op7b]+"</div><div>T(u) = ("+f(tu[0])+", "+f(tu[1])+") in it? "+yn(i1)+" &nbsp; T(v) = ("+f(tv[0])+", "+f(tv[1])+") in it? "+yn(i2)+"</div><div>Invariant (on these test vectors): "+yn(i1&&i2)+"</div>";
+  else out+="<div class=\"hint\">Not a subspace, so the invariant question does not apply.</div>";
+  $("v7bOut").innerHTML=out;
+}
+mkButtons("v7bShape",SH.map(function(s){return s.n;}),function(i){sh7=i;v7b();},sh7);
+mkButtons("v7bOp",OPN,function(i){op7b=i;v7b();},op7b);
+v7b();
+
+fromHash();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lean step by step</title>
+<meta name="claude:search" content="An interactive, one-screen-at-a-time guide to the Lean proof assistant for middle and high school maths students. Each frame explains one idea (checking arithmetic, types, theorems, goals, rewriting, tactics, catching a fake proof, vacuous statements, big libraries) next to a small playable model. Like a slide deck with live widgets and hover definitions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one frame per wide screen, plain-language prose left, one hands-on Lean model right. Maths level: middle to high school. */
+:root{
+  --bg:#f3f4f1; --panel:#ffffff; --ink:#1b1f24; --muted:#58616b; --line:#d9dcd6;
+  --accent:#0f6e8c; --accent-soft:#d8ecf2; --warn:#a85a00; --warn-soft:#f6e6d0; --bad:#b3261e; --bad-soft:#f7dcd9; --good:#1d7440; --good-soft:#d9eddf;
+  --code:#f7f8f6;
+  --display:"IBM Plex Sans",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#101417; --panel:#182025; --ink:#e6eaed; --muted:#98a3ad; --line:#2c363d;
+    --accent:#6cc4e0; --accent-soft:#163542; --warn:#e8a455; --warn-soft:#3a2b15; --bad:#f28b82; --bad-soft:#41211e; --good:#72d095; --good-soft:#18331f;
+    --code:#121a1e;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101417; --panel:#182025; --ink:#e6eaed; --muted:#98a3ad; --line:#2c363d;
+  --accent:#6cc4e0; --accent-soft:#163542; --warn:#e8a455; --warn-soft:#3a2b15; --bad:#f28b82; --bad-soft:#41211e; --good:#72d095; --good-soft:#18331f;
+  --code:#121a1e;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+body{background:var(--bg);color:var(--ink);font:400 clamp(15px,1.15vw,18px)/1.55 var(--body);overflow:hidden}
+.deck{height:100%;display:flex;flex-direction:column;max-width:1500px;margin:0 auto;padding:0 clamp(16px,3vw,48px)}
+.top{display:flex;align-items:center;gap:16px;padding:14px 0 10px}
+.brand{font:500 13px var(--mono);color:var(--accent);white-space:nowrap}
+.brand a{color:inherit;text-decoration:none}
+.prog{display:flex;gap:5px;flex:1;min-width:0}
+.prog button{flex:1;height:8px;padding:0;border:0;border-radius:4px;background:var(--line);cursor:pointer}
+.prog button:hover{background:var(--muted)}
+.prog button[aria-current="step"]{background:var(--accent)}
+.prog button.done{background:var(--accent-soft)}
+.stage{flex:1;min-height:0;position:relative}
+.frame{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:center;overflow:auto;padding:8px 2px}
+.frame.on{display:grid}
+.frame.solo{grid-template-columns:minmax(0,1fr);align-content:center}
+.txt{max-width:54ch}
+.eyebrow{font:500 13px var(--mono);color:var(--accent);margin-bottom:8px}
+h1{font:600 clamp(32px,4.4vw,58px)/1.05 var(--display);margin:0 0 16px;letter-spacing:-0.015em;text-wrap:balance}
+h2{font:600 clamp(24px,2.7vw,38px)/1.15 var(--display);margin:0 0 14px;text-wrap:balance;letter-spacing:-0.01em}
+p{margin:0 0 12px}
+.lede{font-size:1.12em;color:var(--muted);max-width:66ch}
+code,.mono{font-family:var(--mono);font-size:.9em}
+.hint{font-size:.85em;color:var(--muted)}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);padding:8px 12px;border-radius:0 8px 8px 0;font-size:.92em;margin:0 0 12px}
+.bottom{display:flex;align-items:center;gap:12px;padding:10px 0 16px;border-top:1px solid var(--line)}
+.bottom .ct{font:500 13px var(--mono);color:var(--muted);flex:1;text-align:center}
+.bottom .ct b{color:var(--ink)}
+.nav{font:500 15px var(--body);padding:10px 18px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.nav:hover:not(:disabled){border-color:var(--accent)}
+.nav.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.nav:disabled{opacity:.35;cursor:default}
+.kbd{font:12px var(--mono);color:var(--muted)}
+
+.t{border-bottom:1.5px dotted var(--accent);cursor:help}
+.t:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+#tip{position:fixed;z-index:50;max-width:min(340px,calc(100vw - 24px));background:var(--ink);color:var(--bg);padding:9px 12px;border-radius:8px;font:400 14px/1.45 var(--body);box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+#tip b{display:block;font-weight:600;margin-bottom:2px}
+#tip i{display:block;font-style:normal;margin-top:6px;opacity:.8}
+
+.map{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0;padding:0;list-style:none}
+.map li{flex:1 1 170px}
+.map button{display:block;width:100%;height:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);background:var(--panel);border-radius:10px;color:inherit;font:400 14px/1.35 var(--body);cursor:pointer}
+.map button:hover{border-color:var(--accent)}
+.map b{display:block;font-size:16px;margin:2px 0}
+.map .n{font:500 12px var(--mono);color:var(--accent)}
+
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,1.6vw,22px);min-width:0}
+.demo h4{margin:0 0 2px;font:600 15px var(--display)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
+.controls label{font-size:.85em;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:8px;flex:1 1 150px}
+.controls button,select{font:500 14px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.controls button.mono{font:500 13px var(--mono)}
+.controls button:hover:not(:disabled){border-color:var(--accent)}
+.controls button:disabled{opacity:.4;cursor:default}
+.controls button[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);flex:1 1 100px;min-width:80px}
+.readout{font:500 13px/1.5 var(--mono);padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin-top:10px}
+.readout div+div{margin-top:3px}
+pre.lean{font:500 14px/1.6 var(--mono);background:var(--code);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.kw{color:var(--accent);font-weight:600}
+.cm{color:var(--muted)}
+.hl{background:var(--accent-soft);outline:1px solid var(--accent);border-radius:3px}
+.status{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 12px;border-radius:8px;font:500 14px/1.4 var(--mono);border:1px solid}
+.status.ok{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.status.no{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.status.wait{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.goal{font:500 14px/1.6 var(--mono);background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-top:10px}
+.goal .h{color:var(--muted)}
+.goal .g{font-weight:600}
+.goal .lab{font:500 11px var(--mono);color:var(--muted);margin-bottom:4px}
+.badge{display:inline-block;font:500 12px var(--mono);padding:2px 8px;border-radius:999px;border:1px solid}
+.badge.ok{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.badge.no{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.badge.info{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.lines{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.lines li{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:500 14px var(--mono)}
+.lines li.off{opacity:.3}
+.lines li.bad{border-color:var(--bad);background:var(--bad-soft)}
+.lines li .n{color:var(--muted)}
+.numline{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:2px;margin-top:10px}
+.numline div{text-align:center;font:500 11px var(--mono);padding:6px 0;border-radius:4px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+.numline div.in{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.tree{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.tree button{display:block;text-align:left;font:500 13px var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;min-height:40px}
+.tree button:hover{border-color:var(--accent)}
+.tree button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.recap{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.recap div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.95em}
+.recap b{display:block;margin-bottom:2px}
+.src{font-size:12px;color:var(--muted);margin-top:16px}
+a{color:var(--accent)}
+@media (max-width:860px){
+  .frame{grid-template-columns:minmax(0,1fr);align-content:start;align-items:start}
+  .kbd{display:none}
+}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="top">
+    <div class="brand"><a href="./" title="Back to the artifacts index">lean guide</a></div>
+    <div class="prog" id="prog" aria-label="Frames"></div>
+  </div>
+  <div class="stage" id="stage">
+
+<!-- 1 start -->
+<section class="frame solo" data-title="Start">
+  <div>
+    <div class="eyebrow">A guide for middle and high school maths</div>
+    <h1>Lean: maths a computer can check</h1>
+    <p class="lede">A news story from December 2026: an anonymous account posts about 18 million lines of <span class="t" data-k="lean">Lean</span> that claim to settle a central piece of the <span class="t" data-k="langlands">Langlands program</span>. Nobody has to trust the author. Computers re-check every step, and mathematicians check that the statements say what they claim.</p>
+    <p class="lede">This guide shows how that works, one piece at a time, with school maths. Every frame has a small model to play with.</p>
+    <ul class="map">
+      <li><button type="button" data-go="1"><span class="n">2</span><b>Checking</b>Lean says yes or no</button></li>
+      <li><button type="button" data-go="2"><span class="n">3</span><b>Types</b>Which numbers?</button></li>
+      <li><button type="button" data-go="3"><span class="n">4</span><b>A theorem</b>Its five parts</button></li>
+      <li><button type="button" data-go="4"><span class="n">5</span><b>Goals</b>What is left to prove</button></li>
+      <li><button type="button" data-go="5"><span class="n">6</span><b>Rewriting</b>Algebra, one move at a time</button></li>
+      <li><button type="button" data-go="6"><span class="n">7</span><b>Tactics</b>Power tools</button></li>
+      <li><button type="button" data-go="7"><span class="n">8</span><b>A fake proof</b>Caught</button></li>
+      <li><button type="button" data-go="8"><span class="n">9</span><b>The catch</b>True, but about nothing</button></li>
+      <li><button type="button" data-go="9"><span class="n">10</span><b>Scaling up</b>From 2+2 to millions of lines</button></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 2 checking -->
+<section class="frame" data-title="Lean says yes or no">
+  <div class="txt">
+    <div class="eyebrow">2 · Checking</div>
+    <h2>You write a claim and a reason. Lean says yes or no.</h2>
+    <p>A <span class="t" data-k="pa">proof assistant</span> is a program that reads a maths statement together with its proof and checks every step. It never gets tired, and it never says "looks right to me".</p>
+    <p>The smallest Lean file is one line: <code>example : 3 + 4 = 7 := by decide</code>. On the left of <code>:=</code> is the claim, on the right the reason. Here the reason is <span class="t" data-k="decide">decide</span>: "just compute both sides."</p>
+    <p>Change the numbers. A true claim gets a green check. A false one gets an error, and nothing after it may use it.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: the checker</h4>
+    <div class="controls" id="m1op">
+      <button type="button" aria-pressed="true" data-m="0" id="m1plus">a + b</button>
+      <button type="button" aria-pressed="false" data-m="1" id="m1times">a × b</button>
+    </div>
+    <div class="controls">
+      <label for="m1a">a <input type="range" id="m1a" min="0" max="12" value="3"></label>
+      <label for="m1b">b <input type="range" id="m1b" min="0" max="12" value="4"></label>
+      <label for="m1c">c <input type="range" id="m1c" min="0" max="144" value="7"></label>
+    </div>
+    <pre class="lean" id="m1code"></pre>
+    <div id="m1st"></div>
+    <div class="readout" id="m1out"></div>
+  </div>
+</section>
+
+<!-- 3 types -->
+<section class="frame" data-title="Types: which numbers?">
+  <div class="txt">
+    <div class="eyebrow">3 · Types</div>
+    <h2>Every number has a type, and the type changes the answer</h2>
+    <p>In Lean every value has a <span class="t" data-k="type">type</span>. <code>(5 : ℕ)</code> is the <span class="t" data-k="nat">natural number</span> 5; <code>(5 : ℤ)</code> is the <span class="t" data-k="int">integer</span> 5; <code>(5 : ℚ)</code> is the <span class="t" data-k="rat">rational</span> 5.</p>
+    <p>They look the same, but they behave differently. ℕ has no negative numbers, so <code>5 − 7</code> stops at 0. ℕ has no fractions, so <code>7 / 2</code> drops the remainder and gives 3.</p>
+    <p>And in all three, dividing by zero gives 0. That is a convention, not a discovery: it keeps <code>/</code> defined everywhere, and theorems about division simply ask for "y ≠ 0" when they need it.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: the same sum in three types</h4>
+    <div class="controls" id="m2op">
+      <button type="button" aria-pressed="true" data-m="0" id="m2minus">x − y</button>
+      <button type="button" aria-pressed="false" data-m="1" id="m2div">x / y</button>
+    </div>
+    <div class="controls">
+      <label for="m2x">x <input type="range" id="m2x" min="0" max="12" value="5"></label>
+      <label for="m2y">y <input type="range" id="m2y" min="0" max="12" value="7"></label>
+    </div>
+    <pre class="lean" id="m2code"></pre>
+    <div class="readout" id="m2out"></div>
+  </div>
+</section>
+
+<!-- 4 anatomy -->
+<section class="frame" data-title="A theorem's five parts">
+  <div class="txt">
+    <div class="eyebrow">4 · A theorem</div>
+    <h2>A theorem is a name, inputs, a claim and a proof</h2>
+    <p>A <code>theorem</code> line has the same shape as <code>example</code>, plus a name so that later proofs can use it. Its inputs are the letters it talks about, with their types.</p>
+    <p>The claim after the colon is a <span class="t" data-k="prop">proposition</span>: a statement that is either true or false. The part after <code>:=</code> must be a proof of exactly that statement. Here <span class="t" data-k="omega">omega</span>, a tool for whole-number arithmetic, finds it.</p>
+    <p>Once this line is checked, <code>add_twice</code> works for every natural number n, not just the ones you tried.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: click a part</h4>
+    <div class="controls" id="m3parts">
+      <button type="button" aria-pressed="true" data-m="0" id="m3p0">keyword</button>
+      <button type="button" aria-pressed="false" data-m="1" id="m3p1">name</button>
+      <button type="button" aria-pressed="false" data-m="2" id="m3p2">inputs</button>
+      <button type="button" aria-pressed="false" data-m="3" id="m3p3">claim</button>
+      <button type="button" aria-pressed="false" data-m="4" id="m3p4">proof</button>
+    </div>
+    <pre class="lean" id="m3code"></pre>
+    <div class="readout" id="m3out"></div>
+    <pre class="lean" id="m3use"><span class="cm">-- later, anyone can use it:</span>
+<span class="kw">example</span> : 21 + 21 = 2 * 21 := add_twice 21</pre>
+  </div>
+</section>
+
+<!-- 5 goals -->
+<section class="frame" data-title="Goals: what is left to prove">
+  <div class="txt">
+    <div class="eyebrow">5 · Goals</div>
+    <h2>A proof is a conversation about what is left to prove</h2>
+    <p>Most proofs start with <code>by</code> and a list of <span class="t" data-k="tactic">tactics</span>, one move per line. After each move Lean shows the <span class="t" data-k="goal">goal</span>: what you know (the <span class="t" data-k="hyp">hypotheses</span>) above the line, and what you still owe after <code>⊢</code>.</p>
+    <p>Here we know a = b and b = c, and must show a = c. <span class="t" data-k="rw">rw [h1]</span> swaps a for b in the goal. Then <span class="t" data-k="exact">exact h2</span> says "this is precisely what h2 says." When no goals remain, the proof is done.</p>
+    <p>Try the wrong move: <code>exact h1</code> at the start. Lean refuses, because h1 says a = b, not a = c.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: step through the proof</h4>
+    <div class="controls">
+      <button type="button" id="m4back">← Undo move</button>
+      <button type="button" id="m4step">Next move →</button>
+      <button type="button" aria-pressed="false" id="m4wrong">Try exact h1 first</button>
+    </div>
+    <pre class="lean" id="m4code"></pre>
+    <div class="goal" id="m4goal"></div>
+    <div id="m4st"></div>
+  </div>
+</section>
+
+<!-- 6 rewriting -->
+<section class="frame" data-title="Rewriting algebra">
+  <div class="txt">
+    <div class="eyebrow">6 · Rewriting</div>
+    <h2>Algebra in Lean: one allowed move at a time</h2>
+    <p>In class you might "just expand the bracket." In Lean every move is a named fact, called a <span class="t" data-k="lemma">lemma</span>, from <span class="t" data-k="mathlib">Mathlib</span>. <code>add_mul a b c</code> says (a + b) × c = a × c + b × c. <code>mul_comm a c</code> says a × c = c × a.</p>
+    <p><code>rw</code> finds the left side of a fact in the goal and replaces it with the right side. When both sides of the goal become identical, Lean closes it.</p>
+    <p>Your turn: prove (a + b) × c = c × a + c × b in three moves. A move whose left side is nowhere in the goal is an error.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: you are the tactic</h4>
+    <div class="controls" id="m5btns"></div>
+    <div class="goal" id="m5goal"></div>
+    <div id="m5st"></div>
+    <div class="controls">
+      <button type="button" id="m5undo">Undo</button>
+      <button type="button" id="m5reset">Start over</button>
+    </div>
+    <pre class="lean" id="m5code"></pre>
+  </div>
+</section>
+
+<!-- 7 tactics -->
+<section class="frame" data-title="Power tools">
+  <div class="txt">
+    <div class="eyebrow">7 · Tactics</div>
+    <h2>Power tools do the boring steps, and Lean still checks them</h2>
+    <p>Nobody writes every rewrite by hand. Lean has tactics that search for a proof inside one kind of problem: <span class="t" data-k="normnum">norm_num</span> for arithmetic, <span class="t" data-k="ring">ring</span> for algebra identities, <span class="t" data-k="linarith">linarith</span> for linear equations and inequalities, <span class="t" data-k="omega">omega</span> for whole numbers, <span class="t" data-k="positivity">positivity</span> for "this is ≥ 0".</p>
+    <p>A tactic is allowed to be clever, but not to be trusted. Whatever it finds is turned into ordinary steps, and the small <span class="t" data-k="kernel">kernel</span> checks those.</p>
+    <p>Each tool has a job. Pick a claim to see which tool fits, and a tool that does not.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: pick the right tool</h4>
+    <div class="controls" id="m6btns"></div>
+    <pre class="lean" id="m6code"></pre>
+    <div id="m6st"></div>
+    <div class="readout" id="m6out"></div>
+  </div>
+</section>
+
+<!-- 8 fake proof -->
+<section class="frame" data-title="A fake proof, caught">
+  <div class="txt">
+    <div class="eyebrow">8 · A fake proof</div>
+    <h2>The classic "proof" that 2 = 1, and where Lean stops it</h2>
+    <p>Start with a = b. Multiply, subtract, factor; every line looks fine. Then cancel (a − b) from both sides, and out comes 2 = 1.</p>
+    <p>The trick is that a − b is 0, and you cannot cancel 0. On paper the reader has to notice. In Lean, cancelling needs the lemma <code>mul_right_cancel₀</code>, which asks for a proof that a − b ≠ 0. With a = b, no such proof exists, so the step cannot be written.</p>
+    <p>Step through it. The numbers on the right use a = b = 1.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: line by line, with a = b = 1</h4>
+    <div class="controls">
+      <label for="m7s">show line <input type="range" id="m7s" min="1" max="6" value="5"></label>
+    </div>
+    <ul class="lines" id="m7lines"></ul>
+    <div id="m7st"></div>
+  </div>
+</section>
+
+<!-- 9 vacuous -->
+<section class="frame" data-title="The catch: true, but about nothing">
+  <div class="txt">
+    <div class="eyebrow">9 · The catch</div>
+    <h2>Lean checks the proof, not what you meant</h2>
+    <p>Lean guarantees that the proof proves the statement. It cannot tell whether the statement is the one you wanted. That is why, for the 18-million-line submission, mathematicians still have to read the statements.</p>
+    <p>Here is how a statement can go wrong. Claim: "if lo &lt; n and n &lt; hi, then n = 1000." Pick lo and hi so that no n fits, and Lean accepts it. It is <span class="t" data-k="vacuous">vacuously true</span>: a promise about numbers that do not exist.</p>
+    <p>Widen the range and the same claim fails, because now a real n fits and it is not 1000.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: a claim about which numbers?</h4>
+    <div class="controls">
+      <label for="m8lo">lo <input type="range" id="m8lo" min="0" max="20" value="5"></label>
+      <label for="m8hi">hi <input type="range" id="m8hi" min="0" max="20" value="3"></label>
+    </div>
+    <pre class="lean" id="m8code"></pre>
+    <div class="rowlab hint" style="margin-top:10px">Numbers 0 to 20 that fit both hypotheses:</div>
+    <div class="numline" id="m8line"></div>
+    <div id="m8st"></div>
+  </div>
+</section>
+
+<!-- 10 scaling -->
+<section class="frame" data-title="Scaling up">
+  <div class="txt">
+    <div class="eyebrow">10 · Scaling up</div>
+    <h2>Big proofs are towers of small checked steps</h2>
+    <p>Our rewrite puzzle used <code>add_mul</code> and <code>mul_comm</code>. Those were proved earlier from smaller facts, and those from the definition of the counting numbers: start at 0, and keep adding 1.</p>
+    <p>Mathlib is a shared library of such facts that thousands of results build on. A huge proof is the same idea at scale: millions of lines, each leaning on lines already checked, all the way down to a few rules.</p>
+    <p>That is what makes an anonymous submission testable. You do not need to trust who wrote it. You re-run the checker.</p>
+  </div>
+  <div class="demo">
+    <h4>Model: what does each fact stand on?</h4>
+    <div class="tree" id="m9tree"></div>
+    <div class="readout" id="m9out"></div>
+    <div class="note" style="margin-top:12px">Reported in the video for the December 2026 submission, not checked here: about 18 million lines, close to 100 GB of verification data, and at recording time 5 of 8 independent checks passed, 1 still running, 2 unable to finish because of the size, none rejected.</div>
+  </div>
+</section>
+
+<!-- 11 summary -->
+<section class="frame solo" data-title="Summary">
+  <div>
+    <div class="eyebrow">Summary</div>
+    <h2>Lean in nine ideas</h2>
+    <div class="recap">
+      <div><b>Claim plus reason</b>Every line pairs a statement with a proof. Lean answers yes or no.</div>
+      <div><b>Types matter</b>In ℕ, 5 − 7 = 0 and 7 / 2 = 3. Say which numbers you mean.</div>
+      <div><b>Theorems are reusable</b>A name, inputs, a claim, a proof. Once checked, usable for every input.</div>
+      <div><b>Goals</b>After each tactic Lean shows what you know and what you still owe.</div>
+      <div><b>Rewriting</b>Algebra as named moves. A move that does not match the goal is an error.</div>
+      <div><b>Power tools</b>ring, linarith, omega and friends search; the kernel still checks.</div>
+      <div><b>No cheating</b>Cancelling by zero needs a proof that does not exist, so fake proofs stop.</div>
+      <div><b>The catch</b>A wrong statement can be proved. People must read what was claimed.</div>
+      <div><b>Scale</b>Millions of lines are towers of small checked steps. Re-run, do not trust.</div>
+    </div>
+    <p class="src">Try it in a browser: <a href="https://live.lean-lang.org/">live.lean-lang.org</a>. The Lean lines in this guide are written for Lean 4 with Mathlib; the models imitate Lean's answers and do not run Lean. Error messages are shortened. The hook in frame 1 and the figures in frame 10 come from a news video; the rest of the explanation is added for this guide.</p>
+  </div>
+</section>
+
+  </div>
+  <div class="bottom">
+    <button class="nav" id="prev" type="button">← Back</button>
+    <div class="ct" id="ct"></div>
+    <span class="kbd">← → keys</span>
+    <button class="nav primary" id="next" type="button">Next →</button>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const OK=m=>'<div class="status ok">✓ '+m+'</div>';
+const NO=m=>'<div class="status no">✗ '+m+'</div>';
+const WAIT=m=>'<div class="status wait">… '+m+'</div>';
+
+/* ---------- glossary ---------- */
+const G={
+lean:["Lean","A programming language and proof assistant: you write maths in it, and it checks every step. Lean 4 is the current version.","Alternative (added): Rocq (formerly Coq) and Isabelle do the same job; Lean is the usual pick for new maths work because Mathlib is the largest active library."],
+pa:["Proof assistant","Software that checks a proof written in a precise language, step by step, and helps you find the next step."],
+langlands:["Langlands program","A large set of conjectures, started by Robert Langlands in 1967, predicting deep links between number theory and other areas. A link of this kind helped prove Fermat's Last Theorem."],
+decide:["decide","A tactic that settles a claim by computing it, for claims with no unknowns such as 3 + 4 = 7."],
+type:["Type","The kind of thing a value is: a natural number, an integer, a statement, a function. Lean checks that types fit everywhere."],
+nat:["ℕ (natural numbers)","0, 1, 2, 3, … In Lean, subtraction in ℕ stops at 0 and division rounds down."],
+int:["ℤ (integers)","…, −2, −1, 0, 1, 2, … Subtraction works as usual; division of whole numbers still gives a whole number."],
+rat:["ℚ (rationals)","Fractions p / q of integers. 7 / 2 is exactly 7/2."],
+prop:["Proposition (Prop)","A statement that is true or false, like 2 + 2 = 4 or n + n = 2 * n. In Lean a proof is a value whose type is the proposition."],
+omega:["omega","A tactic that decides linear arithmetic over ℕ and ℤ: sums, differences, multiplying by fixed numbers, <, ≤, =. It does not work over ℝ."],
+tactic:["Tactic","A command inside a by block that changes the goal, such as rw, exact or ring. Tactics build the proof for you."],
+goal:["Goal","What remains to be proved at this point, shown after ⊢, with the known facts listed above it."],
+hyp:["Hypothesis","A fact you are allowed to use, such as h1 : a = b. It comes from the theorem's inputs or from earlier steps."],
+rw:["rw (rewrite)","Takes a fact left = right and replaces every copy of left in the goal with right. Then it tries to close the goal if both sides match."],
+exact:["exact","Finishes the goal with a proof that has exactly the goal's statement."],
+lemma:["Lemma","A small theorem used as a step in bigger proofs. In Lean it is the same thing as a theorem."],
+mathlib:["Mathlib","The community library of maths for Lean: algebra, analysis, number theory and more, with hundreds of thousands of theorems."],
+normnum:["norm_num","A tactic that proves numeric facts like 2^10 = 1024 or 17 % 5 = 2 by evaluating them."],
+ring:["ring","A tactic that proves identities true in any commutative ring, like expanding (a + b)². It ignores hypotheses and proves only equalities."],
+linarith:["linarith","A tactic that proves linear equations and inequalities by combining the hypotheses. Squares and products of unknowns are out of its reach."],
+positivity:["positivity","A tactic that proves goals of the form 0 ≤ e or 0 < e by looking at how e is built: squares, sums of non-negatives, and so on."],
+kernel:["Kernel","The small core of Lean that checks the final proof. Everything else, tactics included, could have bugs; the kernel is what you trust."],
+vacuous:["Vacuously true","An 'if …, then …' claim whose 'if' part can never hold. It is true because there is nothing to check, so it tells you nothing."]
+};
+const tip=$("tip");
+document.querySelectorAll(".t[data-k]").forEach(el=>{
+  const g=G[el.dataset.k]; if(!g)return;
+  el.tabIndex=0; el.setAttribute("aria-label",el.textContent+": "+g[1]+(g[2]?" "+g[2]:""));
+});
+function show(el){
+  const g=G[el.dataset.k]; if(!g)return;
+  tip.innerHTML="<b></b><span></span>"+(g[2]?"<i></i>":"");
+  tip.children[0].textContent=g[0]; tip.children[1].textContent=g[1]; if(g[2])tip.children[2].textContent=g[2];
+  tip.classList.add("on");
+  const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+  const x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2));
+  let y=r.top-h-8; if(y<8)y=Math.min(innerHeight-h-8,r.bottom+8);
+  tip.style.left=x+"px"; tip.style.top=y+"px";
+}
+const hide=()=>tip.classList.remove("on");
+const termOf=e=>e.target.closest&&e.target.closest(".t[data-k]");
+document.addEventListener("mouseover",e=>{const t=termOf(e);if(t)show(t);});
+document.addEventListener("mouseout",e=>{if(termOf(e))hide();});
+document.addEventListener("focusin",e=>{const t=termOf(e);if(t)show(t);});
+document.addEventListener("focusout",hide);
+document.addEventListener("click",e=>{const t=termOf(e);if(t)show(t);else hide();});
+document.addEventListener("scroll",hide,true);
+
+/* ---------- deck navigation ---------- */
+const frames=[...document.querySelectorAll(".frame")],prog=$("prog");let cur=0;
+frames.forEach((fr,i)=>{
+  const b=document.createElement("button");b.type="button";b.title=(i+1)+". "+fr.dataset.title;
+  b.setAttribute("aria-label","Go to frame "+(i+1)+": "+fr.dataset.title);b.onclick=()=>go(i);prog.appendChild(b);
+});
+function go(i,noHash){
+  cur=Math.max(0,Math.min(frames.length-1,i));
+  frames.forEach((fr,k)=>fr.classList.toggle("on",k===cur));
+  [...prog.children].forEach((b,k)=>{if(k===cur)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");b.classList.toggle("done",k<cur);});
+  $("ct").innerHTML="<b>"+(cur+1)+"</b> / "+frames.length+" · "+esc(frames[cur].dataset.title);
+  $("prev").disabled=cur===0;$("next").disabled=cur===frames.length-1;
+  frames[cur].scrollTop=0;hide();
+  if(!noHash){try{history.replaceState(null,"","#step-"+(cur+1));}catch(e){}}
+}
+$("prev").onclick=()=>go(cur-1);$("next").onclick=()=>go(cur+1);
+document.addEventListener("keydown",e=>{
+  const tg=e.target.tagName;if(tg==="INPUT"||tg==="SELECT"||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==="ArrowRight"||e.key==="PageDown"){go(cur+1);e.preventDefault();}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){go(cur-1);e.preventDefault();}
+  else if(e.key==="Home")go(0);else if(e.key==="End")go(frames.length-1);
+  else if(e.key==="Escape")hide();
+});
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(+b.dataset.go));
+function fromHash(){const m=/^#step-(\d+)$/.exec(location.hash);go(m?+m[1]-1:0,true);}
+addEventListener("hashchange",fromHash);
+
+function bindGroup(id,fn){
+  const bs=document.querySelectorAll("#"+id+" button");
+  bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.setAttribute("aria-pressed",String(x===b)));fn(+b.dataset.m);});
+}
+
+/* ---------- 2 checker ---------- */
+let m1op=0;
+function m1(){
+  const a=+$("m1a").value,b=+$("m1b").value,c=+$("m1c").value,s=m1op?"*":"+",v=m1op?a*b:a+b,claim=a+" "+s+" "+b+" = "+c;
+  $("m1code").innerHTML='<span class="kw">example</span> : '+claim+' := <span class="kw">by</span> decide';
+  $("m1st").innerHTML=v===c?OK("Goals accomplished"):NO("decide failed: the proposition "+claim+" is false");
+  $("m1out").innerHTML="<div>Lean computes "+a+" "+(m1op?"×":"+")+" "+b+" = "+v+(v===c?", which matches c.":", not "+c+". Set c to "+v+" to fix it.")+"</div>";
+}
+bindGroup("m1op",m=>{m1op=m;m1();});["m1a","m1b","m1c"].forEach(i=>$(i).oninput=m1);
+
+/* ---------- 3 types ---------- */
+let m2op=0;
+function gcd(a,b){while(b){[a,b]=[b,a%b];}return a;}
+function m2(){
+  const x=+$("m2x").value,y=+$("m2y").value,op=m2op?"/":"-";
+  let n,z,q;
+  if(!m2op){n=Math.max(0,x-y);z=x-y;q=String(x-y);}
+  else if(y===0){n=0;z=0;q="0";}
+  else{n=Math.floor(x/y);z=Math.floor(x/y);const g=gcd(x,y)||1;q=(x/g)+(y/g===1?"":"/"+(y/g));}
+  const L=(t,v)=>'<span class="kw">#eval</span> ('+x+" "+op+" "+y+" : "+t+')   <span class="cm">-- '+v+"</span>";
+  $("m2code").innerHTML=L("ℕ",n)+"\n"+L("ℤ",z)+"\n"+L("ℚ",q);
+  let o;
+  if(!m2op)o=x>=y?"x ≥ y, so all three agree: "+(x-y)+".":"ℕ has no negatives, so "+x+" − "+y+" stops at 0. ℤ and ℚ give "+(x-y)+".";
+  else if(y===0)o="Division by zero gives 0 in all three types. Theorems about / ask for y ≠ 0 when they need it.";
+  else if(x%y===0)o=x+" / "+y+" divides evenly, so all three agree: "+(x/y)+".";
+  else o="ℕ and ℤ drop the remainder "+(x%y)+" and give "+Math.floor(x/y)+". ℚ keeps the exact fraction "+q+".";
+  $("m2out").innerHTML="<div>"+o+"</div>";
+}
+bindGroup("m2op",m=>{m2op=m;m2();});["m2x","m2y"].forEach(i=>$(i).oninput=m2);
+
+/* ---------- 4 anatomy ---------- */
+const P3=[["theorem","keyword: 'theorem' names a fact for reuse. 'example' is the same without a name."],
+ ["add_twice","name: how later proofs refer to this fact."],
+ ["(n : ℕ)","inputs: n is any natural number. The theorem holds for all of them."],
+ ["n + n = 2 * n","claim: the proposition being proved, written after the colon."],
+ ["by omega","proof: after :=, the reason. Here the omega tactic finds it."]];
+function m3(k){
+  const part=i=>'<span'+(i===k?' class="hl"':'')+'>'+(i===0||i===4?P3[i][0].replace(/^(theorem|by)/,'<span class="kw">$1</span>'):esc(P3[i][0]))+'</span>';
+  $("m3code").innerHTML=part(0)+" "+part(1)+" "+part(2)+" : "+part(3)+" := "+part(4);
+  $("m3out").innerHTML="<div>"+esc(P3[k][1])+"</div>";
+}
+bindGroup("m3parts",m3);
+
+/* ---------- 5 goals ---------- */
+let m4s=0,m4w=false;
+const HYP='<div class="h">a b c : ℕ</div><div class="h">h1 : a = b</div><div class="h">h2 : b = c</div>';
+function m4(){
+  const lines=m4w?["exact h1"]:["rw [h1]","exact h2"],shown=lines.slice(0,m4s);
+  const cmt=m4w?["-- ✗ error"]:["-- goal is now b = c","-- done"];
+  $("m4code").innerHTML='<span class="kw">example</span> (a b c : ℕ) (h1 : a = b) (h2 : b = c) : a = c := <span class="kw">by</span>'+shown.map((l,i)=>"\n  "+esc(l)+'   <span class="cm">'+cmt[i]+"</span>").join("");
+  let g,st;
+  if(m4w&&m4s===1){g=HYP+'<div class="g">⊢ a = c</div>';st=NO("type mismatch: h1 has type a = b but is expected to have type a = c");}
+  else if(m4s===0){g=HYP+'<div class="g">⊢ a = c</div>';st=WAIT("1 goal left. Press Next move.");}
+  else if(m4s===1){g=HYP+'<div class="g">⊢ b = c</div>';st=WAIT("rw [h1] replaced a with b. 1 goal left.");}
+  else{g='<div class="g">No goals</div>';st=OK("Goals accomplished");}
+  $("m4goal").innerHTML='<div class="lab">Goal shown by Lean</div>'+g;$("m4st").innerHTML=st;
+  $("m4back").disabled=m4s===0;$("m4step").disabled=m4s>=lines.length;
+}
+$("m4back").onclick=()=>{m4s--;m4();};$("m4step").onclick=()=>{m4s++;m4();};
+$("m4wrong").onclick=()=>{m4w=!m4w;$("m4wrong").setAttribute("aria-pressed",String(m4w));m4s=m4w?1:0;m4();};
+
+/* ---------- 6 rewriting ---------- */
+const START="(a + b) * c = c * a + c * b";
+const RULES=[["add_mul a b c","(a + b) * c","a * c + b * c"],["mul_comm a c","a * c","c * a"],["mul_comm b c","b * c","c * b"],["mul_comm c a","c * a","a * c"],["mul_add c a b","c * (a + b)","c * a + c * b"]];
+let hist=[],m5err="";
+function goalNow(){let g=START;hist.forEach(i=>{g=g.split(RULES[i][1]).join(RULES[i][2]);});return g;}
+const done=g=>{const [l,r]=g.split(" = ");return l===r;};
+$("m5btns").innerHTML=RULES.map((r,i)=>'<button type="button" class="mono" id="m5r'+i+'" data-i="'+i+'" title="'+esc(r[1]+" = "+r[2])+'">rw ['+esc(r[0])+']</button>').join("");
+function m5(){
+  const g=goalNow(),fin=done(g);
+  $("m5goal").innerHTML='<div class="lab">Goal</div>'+(fin?'<div class="g">No goals</div>':'<div class="h">a b c : ℕ</div><div class="g">⊢ '+esc(g)+"</div>");
+  $("m5st").innerHTML=m5err?NO(m5err):fin?OK("Goals accomplished in "+hist.length+" moves. Both sides matched, so rw closed the goal."):WAIT(hist.length?"Moves so far: "+hist.length+". Keep going.":"Hover a button to see its fact. Pick a move.");
+  $("m5code").innerHTML='<span class="kw">example</span> (a b c : ℕ) : '+esc(START)+' := <span class="kw">by</span>'+hist.map(i=>"\n  rw ["+esc(RULES[i][0])+"]").join("");
+  document.querySelectorAll("#m5btns button").forEach(b=>b.disabled=fin);
+  $("m5undo").disabled=!hist.length&&!m5err;
+}
+document.querySelectorAll("#m5btns button").forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.i,g=goalNow();
+  if(g.indexOf(RULES[i][1])<0)m5err="rewrite failed: did not find "+RULES[i][1]+" in the goal";
+  else{m5err="";hist.push(i);}
+  m5();
+});
+$("m5undo").onclick=()=>{if(m5err)m5err="";else hist.pop();m5();};
+$("m5reset").onclick=()=>{hist=[];m5err="";m5();};
+
+/* ---------- 7 tactics ---------- */
+const T6=[
+ {b:"2¹⁰ = 1024",c:"example : 2 ^ 10 = 1024",fit:"norm_num",why:"Pure arithmetic with no unknowns: norm_num evaluates both sides."},
+ {b:"(a + b)² expanded",c:"example (a b : ℝ) : (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2",fit:"ring",why:"An identity true for every a and b: ring multiplies out both sides and compares.",bad:"omega",badwhy:"omega works only over ℕ and ℤ, and these are real numbers."},
+ {b:"2x + 3 = 11 ⇒ x = 4",c:"example (x : ℝ) (h : 2 * x + 3 = 11) : x = 4",fit:"linarith",why:"Linear, and it needs the hypothesis h: linarith combines h with the goal.",bad:"ring",badwhy:"ring ignores hypotheses, and x = 4 is not true for every x."},
+ {b:"n + 5 < 8 ⇒ n ≤ 2",c:"example (n : ℕ) (h : n + 5 < 8) : n ≤ 2",fit:"omega",why:"Whole numbers, linear, with a hypothesis: exactly omega's job.",bad:"ring",badwhy:"ring proves equalities only; this is an inequality."},
+ {b:"x² ≥ 0",c:"example (x : ℝ) : 0 ≤ x ^ 2",fit:"positivity",why:"A square is never negative: positivity reads how the expression is built.",bad:"linarith",badwhy:"linarith treats x² as an unknown with no known sign, so it cannot conclude."}
+];
+let m6k=1;
+$("m6btns").innerHTML=T6.map((t,i)=>'<button type="button" data-m="'+i+'" id="m6b'+i+'" aria-pressed="'+(i===m6k)+'">'+esc(t.b)+"</button>").join("");
+function m6(k){
+  m6k=k;const t=T6[k];
+  $("m6code").innerHTML=esc(t.c).replace(/^example/,'<span class="kw">example</span>')+' := <span class="kw">by</span>\n  '+t.fit;
+  $("m6st").innerHTML=OK("by "+t.fit+": goals accomplished");
+  $("m6out").innerHTML="<div>Fits: "+esc(t.why)+"</div>"+(t.bad?'<div>Does not fit: <b>'+t.bad+"</b> fails. "+esc(t.badwhy)+"</div>":"");
+}
+bindGroup("m6btns",m6);
+
+/* ---------- 8 fake proof ---------- */
+const L7=[
+ ["a = b","1 = 1","given"],
+ ["a² = a·b","1 = 1","multiply both sides by a"],
+ ["a² − b² = a·b − b²","0 = 0","subtract b²"],
+ ["(a + b)(a − b) = b(a − b)","2·0 = 1·0","factor both sides"],
+ ["a + b = b","2 = 1","cancel (a − b)"],
+ ["2b = b, so 2 = 1","2 = 1","use a = b, divide by b"]];
+function m7(){
+  const s=+$("m7s").value;
+  $("m7lines").innerHTML=L7.map((l,i)=>{
+    const bad=i>=4,cls=i>=s?"off":bad?"bad":"";
+    return '<li class="'+cls+'"><span class="n">'+(i+1)+'</span><span>'+esc(l[0])+' <span class="hint">('+esc(l[2])+')</span></span><span class="badge '+(bad?"no":"ok")+'">'+esc(l[1])+"</span></li>";
+  }).join("");
+  let st;
+  if(s<=4&&s<5)st=s<4?OK("Lean accepts lines 1 to "+s+". Each one is true when a = b = 1."):OK("Lean accepts lines 1 to 4. Line 4 is 2·0 = 1·0, true, because both sides are 0.");
+  if(s>=5)st=NO("Line 5 needs mul_right_cancel₀, which asks for a proof of a − b ≠ 0. But a − b = 0 here, so no proof exists and the step cannot be written.")+(s>=6?WAIT("Line 6 is never reached: everything after a broken step is rejected too."):"");
+  $("m7st").innerHTML=st;
+}
+$("m7s").oninput=m7;
+
+/* ---------- 9 vacuous ---------- */
+function m8(){
+  const lo=+$("m8lo").value,hi=+$("m8hi").value,fit=[];
+  let cells="";for(let n=0;n<=20;n++){const ok=lo<n&&n<hi;if(ok)fit.push(n);cells+='<div class="'+(ok?"in":"")+'">'+n+"</div>";}
+  $("m8line").innerHTML=cells;
+  $("m8code").innerHTML='<span class="kw">example</span> (n : ℕ) (h1 : '+lo+' &lt; n) (h2 : n &lt; '+hi+') : n = 1000 := <span class="kw">by</span>\n  omega';
+  $("m8st").innerHTML=fit.length?NO("omega failed: n = "+fit[0]+" fits both hypotheses, and "+fit[0]+" ≠ 1000. "+fit.length+" number"+(fit.length>1?"s fit":" fits")+"."):OK("Goals accomplished. No n is both above "+lo+" and below "+hi+", so the claim is never tested: true, and empty.");
+}
+["m8lo","m8hi"].forEach(i=>$(i).oninput=m8);
+
+/* ---------- 10 tower ---------- */
+const T9=[
+ [0,"(a + b) * c = c * a + c * b","Our rewrite puzzle from frame 6, for a b c : ℕ. Proved with add_mul and mul_comm."],
+ [1,"add_mul : (a + b) * c = a * c + b * c","Multiplying a sum, from the right. For ℕ it comes from Nat.right_distrib, which is proved using mul_comm and the left-hand version."],
+ [1,"mul_comm : a * b = b * a","Order does not matter in multiplication. For ℕ it is Nat.mul_comm, proved by induction from how × is defined."],
+ [2,"Induction","If a fact holds for 0, and holding for n makes it hold for n + 1, then it holds for every natural number."],
+ [3,"ℕ: 0 and 'add one'","The definition everything stands on: a natural number is 0, or one more than a natural number. + and × are defined by repeating 'add one'."]];
+let m9k=0;
+$("m9tree").innerHTML=T9.map((t,i)=>'<button type="button" id="m9n'+i+'" data-i="'+i+'" style="margin-left:'+(t[0]*22)+'px" aria-pressed="'+(i===0)+'">'+(t[0]?"↳ ":"")+esc(t[1])+"</button>").join("");
+function m9(){
+  document.querySelectorAll("#m9tree button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.i===m9k)));
+  $("m9out").innerHTML="<div>"+esc(T9[m9k][2])+"</div><div class=\"hint\">Simplified picture: the real chain in Lean has more links.</div>";
+}
+document.querySelectorAll("#m9tree button").forEach(b=>b.onclick=()=>{m9k=+b.dataset.i;m9();});
+
+/* ---------- init ---------- */
+m1();m2();m3(0);m4();m5();m6(1);m7();m8();m9();
+fromHash();
+}
+</script>
+</body>
+</html>
